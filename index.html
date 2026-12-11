@@ -215,6 +215,9 @@ table.prog{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
     <h3>1. Pick a voice for each part</h3>
     <ul class="cast" id="natList"></ul>
     <label class="tog"><input type="checkbox" id="natMine"> Also make my own lines (heard in level 1 Listen)</label>
+    <h3>Names and places</h3>
+    <p class="hint">Every name and place in the script. Tap ▶ to hear it. If it's wrong, type it the way it sounds (Leicester → Lester, Siobhan → Shivawn) and tap ▶ again. Fix these before you make the voices.</p>
+    <ul class="cast" id="nameList"></ul>
     <h3>2. Make the voices</h3>
     <label for="natScope">Make them for</label>
     <select id="natScope"><option value="sec">The section I’m on</option><option value="all">The whole script</option></select>
@@ -280,7 +283,7 @@ table.prog{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
     <p class="hint">Faster or slower voices: Speaking speed, above.</p>
     <label for="sayAs">How the voices should say names and places</label>
     <textarea id="sayAs" style="min-height:90px" placeholder="Worcester = Wooster&#10;Siobhan = Shiv-awn&#10;Leicester = Lester"></textarea>
-    <p class="hint">One per line: the word as written, then spell it the way it sounds. The listening accepts that way of saying it too.</p>
+    <p class="hint">One per line: the word as written, then spell it the way it sounds. The listening accepts that way of saying it too. Common tricky ones (Leicester, Worcester, Siobhan, Des Moines…) are already built in. Easiest: ☰ › Natural voices › Names and places.</p>
     <label for="myVoice">Voice for my own lines (level 1) and prompts</label>
     <select id="myVoice"></select>
     <label for="readDirs">Stage directions</label>
@@ -491,7 +494,19 @@ function alignLine(E,H,o){
 function confirmedSlip(st,skip,E){
   let after=0;const ok=[];
   for(let k=st.length-1;k>=0;k--){ok[k]=after;if(st[k]==='m')after++}
-  for(let k=0;k<st.length;k++)if(st[k]!=='m'&&!(skip&&skip(k))&&!(GIST&&E&&SMALL.has(E[k].w))&&!(WILD&&E&&E[k].name)&&ok[k]>=(LOOSE?3:2))return k;
+  // content words missed or wrong in a row from k (little words and names in between don't break the run)
+  const missRun=k=>{let n=0;for(let j=k;j<st.length;j++){if(st[j]==='m'&&!(E&&SMALL.has(E[j].w)))break;if(!free(j))n++}return n};
+  const free=k=>st[k]==='m'||(skip&&skip(k))||(GIST&&E&&SMALL.has(E[k].w))||(WILD&&E&&E[k].name);
+  for(let k=0;k<st.length;k++){
+    if(free(k))continue;
+    if(LOOSE&&missRun(k)>=3)return k;   // clearly lost the line
+    if(ok[k]<(LOOSE?3:2))continue;
+    if(!LOOSE)return k;
+    // Loose: a single dropped word is usually the recognizer, not you. Stop only for a clearly
+    // different word (4+ letters), or two words in a row missed or wrong.
+    if(st[k]==='s'&&E[k].w.length>=4)return k;
+    if(missRun(k)>=2)return k;
+  }
   return -1;
 }
 
@@ -654,8 +669,61 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('ob.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ob.'+k,JSON.stringify(v))}catch(e){toast('This device is out of storage space for scripts. Remove an old script in Scripts.')}},del(k){try{localStorage.removeItem('ob.'+k)}catch(e){}}};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const S=Object.assign({fs:22,theme:'dark',lang:'en-US',strict:'gist',sv:2,names:true,alts:'',rate:1,readDirs:'off',repeat:'clean',repScenes:false,cue:'tail',slip:'both',quiet:5,scope:'scene',order:'in',requeue:true,myVoice:'',lvl:2,pace:'quick',sayAs:'',natural:true},store.get('settings',{}));
+const S=Object.assign({fs:22,theme:'dark',lang:'en-US',strict:'loose',sv:3,names:true,alts:'',rate:1,readDirs:'off',repeat:'clean',repScenes:false,cue:'tail',slip:'both',quiet:5,scope:'scene',order:'in',requeue:true,myVoice:'',lvl:2,pace:'quick',sayAs:'',natural:true},store.get('settings',{}));
 let opts={},SAYAS=[];
+// Names and places the computer voices usually read too literally. Your own list (Settings) wins.
+const SAY_BUILTIN=`Worcester = Wooster
+Leicester = Lester
+Gloucester = Gloster
+Bicester = Bister
+Warwick = Worrick
+Greenwich = Grennich
+Norwich = Norrich
+Woolwich = Woolich
+Southwark = Suthuck
+Thames = Temz
+Edinburgh = Edinbruh
+Loughborough = Luffbruh
+Keswick = Kezzick
+Alnwick = Annick
+Salisbury = Solzbree
+Bournemouth = Bornmuth
+Holborn = Hoebun
+Beaulieu = Bewly
+Cholmondeley = Chumly
+Featherstonehaugh = Fanshaw
+Des Moines = Duh Moyn
+Boise = Boysee
+Spokane = Spokan
+Willamette = Wilammit
+Yosemite = Yosemmitee
+Arkansas = Arkansaw
+Illinois = Illinoy
+Puyallup = Pewallup
+Poughkeepsie = Puhkipsee
+Schenectady = Skuhnecktuhdee
+Natchitoches = Nackuhtish
+Louisville = Looeevul
+Siobhan = Shivawn
+Niamh = Neeve
+Saoirse = Sersha
+Aoife = Eefa
+Caoimhe = Keeva
+Sinead = Shinade
+Padraig = Pawrig
+Grainne = Grawnya
+Dun Laoghaire = Dun Leery
+Hermione = Hermyonee
+Penelope = Penelopee
+Persephone = Persefonee
+Ariadne = Areeadnee
+Antigone = Antiggonee
+Euripides = Yooripideez
+Sophocles = Soffuckleez
+Aeschylus = Eskilus
+Thebes = Theebz
+Achilles = Akilleez
+Hades = Haydeez`;
 // How fast the next cue comes in after a line: beep after your line?, pause after your line, pause between other lines, wait for an unclear last word
 const PACES={snappy:{beep:false,after:0,between:0,settle:900},quick:{beep:true,after:0,between:60,settle:1100},relaxed:{beep:true,after:300,between:200,settle:1400}};
 const PACE=()=>PACES[S.pace]||PACES.quick;
@@ -701,7 +769,9 @@ function applySettings(){
   }
   // "say it like" list: the voices use it, and the recognizer accepts it too
   SAYAS=[];
-  for(const line of (S.sayAs||'').split('\n')){
+  const mine=new Set((S.sayAs||'').split('\n').map(l=>l.split('=')[0].trim().toLowerCase()).filter(Boolean));
+  const lines=(S.sayAs||'').split('\n').concat(SAY_BUILTIN.split('\n').filter(l=>!mine.has(l.split('=')[0].trim().toLowerCase())));
+  for(const line of lines){
     const [a,b]=line.split('=');if(!a||!b||!a.trim()||!b.trim())continue;
     const w=a.trim(),say=b.trim();
     SAYAS.push([new RegExp('(^|[^A-Za-z])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z])','gi'),say]);
@@ -714,7 +784,7 @@ function applySettings(){
 }
 function bindSettings(){
   if(S.readDirs===true)S.readDirs='full';
-  if(!S.sv||S.sv<2){S.strict='gist';S.sv=2}if(S.readDirs===false)S.readDirs='off';
+  if(!S.sv||S.sv<3){S.strict='loose';S.sv=3}if(S.readDirs===false)S.readDirs='off';
   for(const id of ['fs','theme','lang','strict','alts','sayAs','rate','cue','slip','quiet','scope','order','myVoice','readDirs','repeat','pace']){
     const el=$(id);el.value=S[id];
     el.addEventListener('input',()=>{S[id]=el.type==='range'||id==='quiet'?+el.value:el.value;applySettings();if(id==='fs'&&doc)render()});
@@ -1053,10 +1123,11 @@ function listenLine(it,R){
       if(k>=0){slip(A.p+k);return}
       clearTimeout(A.settle);
       if(r.ej===Er.length&&Er.length){
-        const lastOk=r.st[r.ej-1]==='m'||A.slipped.has(A.p+r.ej-1)||(GIST&&SMALL.has(Er[r.ej-1].w)&&r.st.slice(0,-1).some(x=>x==='m'));
+        const got=r.st.filter(x=>x==='m').length/r.st.length;
+        const lastOk=(LOOSE&&got>=0.75)||r.st[r.ej-1]==='m'||A.slipped.has(A.p+r.ej-1)||(GIST&&SMALL.has(Er[r.ej-1].w)&&r.st.slice(0,-1).some(x=>x==='m'));
         if(lastOk){done();return}
         // last word not right yet: give the recognizer a moment to settle
-        A.settle=setTimeout(()=>{if(A.over||A.busy)return;const kk=r.st.findIndex((s,i)=>s!=='m'&&!A.slipped.has(A.p+i)&&!(GIST&&SMALL.has(Er[i].w)));slip(A.p+(kk<0?r.ej-1:kk))},PACE().settle);
+        A.settle=setTimeout(()=>{if(A.over||A.busy)return;if(GIST&&got>=(LOOSE?0.6:0.8)){done();return}const kk=r.st.findIndex((s,i)=>s!=='m'&&!A.slipped.has(A.p+i)&&!(GIST&&SMALL.has(Er[i].w)));slip(A.p+(kk<0?r.ej-1:kk))},PACE().settle);
       }
     };
     const done=()=>{
@@ -1438,8 +1509,42 @@ function natTargets(scope){
   const [a,b]=scope==='all'?[0,ITEMS().length]:scopeIdx();
   return ITEMS().slice(a,b).filter(it=>it.kind==='line'&&(!isMine(it)||$('natMine').checked)&&speechText(it.text));
 }
+// names and places in this script, as written, with how the voices will say them
+function scriptNames(){
+  const seen=new Map();
+  for(const it of ITEMS()){if(it.kind!=='line')continue;
+    let prev='';
+    for(const t of spokenText(it.text).split(/\s+/)){const w=t.replace(/^[^A-Za-z]+|[^A-Za-z']+$/g,'').replace(/'s$/,'');if(!/^[A-Z]/.test(w)){prev='';continue}
+      const two=prev?prev+' '+w:'';prev=/[,.;:!?]$/.test(t)?'':w;
+      if(two&&SAYKEYS().has(two.toLowerCase())){seen.delete(normTok(two.split(' ')[0]).join(''));seen.set(normTok(two).join(''),two);continue}
+      if(w.length<3)continue;const k=normTok(w).join('');if(NAMESET.has(k)&&!seen.has(k))seen.set(k,w)}}
+  for(const n of Object.keys(charCounts()))for(const w of n.split(/\s+/)){const ww=w.replace(/[^A-Za-z']/g,'');const k=normTok(ww).join('');if(ww.length>2&&!['MRS','MR','MISS','DR','THE'].includes(ww.toUpperCase())&&!seen.has(k))seen.set(k,ww[0]+ww.slice(1).toLowerCase())}
+  return [...seen.values()].sort((a,b)=>a.localeCompare(b));
+}
+const SAYKEYS=()=>new Set((S.sayAs||'').split('\n').concat(SAY_BUILTIN.split('\n')).map(l=>l.split('=')[0].trim().toLowerCase()));
+function sayOf(word){const t=speechText(word);return t===word?'':t}
+function setSay(word,say){
+  const lines=(S.sayAs||'').split('\n').filter(l=>l.trim()&&l.split('=')[0].trim().toLowerCase()!==word.toLowerCase());
+  if(say&&say.toLowerCase()!==word.toLowerCase())lines.push(word+' = '+say);
+  S.sayAs=lines.join('\n');$('sayAs').value=S.sayAs;applySettings();
+}
+const canKokoro=()=>!/iPhone|iPad|iPod/.test(navigator.userAgent)&&!(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+function renderNames(){
+  const ns=scriptNames();
+  $('nameList').innerHTML=ns.length?ns.map(w=>`<li data-w="${esc(w)}"><span></span><span class="nm">${esc(w)}</span><span></span><div class="vx"><input type="text" class="say" placeholder="Sounds like… (leave empty if right)" value="${esc(sayOf(w))}" aria-label="How ${esc(w)} sounds"><button class="nplay">▶</button></div></li>`).join(''):'<li>No names or places found.</li>';
+}
+$('nameList').addEventListener('change',e=>{if(!e.target.classList.contains('say'))return;setSay(e.target.closest('li').dataset.w,e.target.value.trim())});
+$('nameList').addEventListener('click',async e=>{
+  if(!e.target.classList.contains('nplay'))return;unlockAudio();
+  const li=e.target.closest('li');setSay(li.dataset.w,li.querySelector('.say').value.trim());
+  const text=speechText(li.dataset.w);
+  if(canKokoro()){
+    const who=Object.keys(charCounts()).find(n=>!doc.mine.includes(n))||MEKEY;
+    e.target.disabled=true;try{const w=await kokoroSay(text+'.',kvoiceFor(who));natMsg('Ready.');await playBlob(w)}catch(x){speak(text,myVoice())}e.target.disabled=false;
+  }else speak(text,myVoice());
+});
 function renderNat(){
-  $('natural').checked=!!S.natural;
+  $('natural').checked=!!S.natural;renderNames();
   if(!doc){$('natList').innerHTML='<li>Load a script first.</li>';$('natCount').textContent='';return}
   const c=charCounts(),names=Object.keys(c).filter(n=>!doc.mine.includes(n)).sort((a,b)=>c[b]-c[a]);
   const opt=KVOICES.map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('');
@@ -1469,11 +1574,12 @@ $('natGo').onclick=async()=>{
     for(let i=0;i<list.length&&!R.stop;i++){
       const it=list[i],key=rkey(it.id),who=isMine(it)?MEKEY:it.who,voice=kvoiceFor(who),src=srcKey(it);
       const old=haveTts.has(it.id)?await ttsGet(key):null;
-      if(old&&old.src===src&&old.voice===voice){skipped++;continue}
+      const say=speechText(it.text);
+      if(old&&old.src===src&&old.voice===voice&&old.say===say){skipped++;continue}
       const done=made+skipped,el=(Date.now()-t0)/1000,left=made?Math.round(el/made*(list.length-done)/60):null;
       natMsg(`Making line ${done+1} of ${list.length} (${it.who})…${left!=null?` about ${left<1?'1':left} min to go`:''}`);
-      const wav=await kokoroSay(speechText(it.text),voice);
-      await ttsPut(key,{who:it.who,src,voice,wav});haveTts.add(it.id);made++;
+      const wav=await kokoroSay(say,voice);
+      await ttsPut(key,{who:it.who,src,voice,say,wav});haveTts.add(it.id);made++;
     }
     natMsg(R.stop?`Stopped. ${made} lines made; the rest will be made next time.`:`Done: ${made} lines made${skipped?`, ${skipped} were already made`:''}. Next: Save cue pack, and send it to the iPhone.`);
   }catch(x){natMsg('Something went wrong making the voices ('+(x&&x.message||x)+'). Check the internet connection and try again; lines already made are kept.')}
@@ -1489,8 +1595,8 @@ $('natDel').onclick=async e=>{
 $('natSave').onclick=async()=>{
   if(!doc||!haveTts.size){natMsg('No natural voices made for this script yet.');return}
   const entries=[],parts=[];let off=0;
-  for(const id of haveTts){const t=await ttsGet(rkey(id));if(!t)continue;const buf=await t.wav.arrayBuffer();entries.push({who:t.who,src:t.src,voice:t.voice,off,len:buf.byteLength});parts.push(buf);off+=buf.byteLength}
-  const head=new TextEncoder().encode(JSON.stringify({v:1,title:doc.title,entries})),len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,head.length,true);
+  for(const id of haveTts){const t=await ttsGet(rkey(id));if(!t)continue;const buf=await t.wav.arrayBuffer();entries.push({who:t.who,src:t.src,voice:t.voice,say:t.say,off,len:buf.byteLength});parts.push(buf);off+=buf.byteLength}
+  const head=new TextEncoder().encode(JSON.stringify({v:1,title:doc.title,entries,sayAs:S.sayAs||''})),len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,head.length,true);
   const blob=new Blob([new TextEncoder().encode('OBCUES1\n'),len,head,...parts],{type:'application/octet-stream'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(doc.title||'Script').replace(/[^\w\s-]/g,'').trim()+' cues.obcues';document.body.append(a);a.click();a.remove();
   natMsg(`Saved “${a.download}” (${(blob.size/1048576).toFixed(1)} MB, ${entries.length} lines). It's in your Downloads folder. AirDrop it to the iPhone, then on the iPhone open Off Book › ☰ › Natural voices › Load cue pack.`);
@@ -1502,9 +1608,10 @@ $('natFile').onchange=async e=>{
     const buf=await f.arrayBuffer(),u8=new Uint8Array(buf);
     if(new TextDecoder().decode(u8.slice(0,8))!=='OBCUES1\n')throw new Error('not a cue pack');
     const hl=new DataView(buf,8,4).getUint32(0,true),head=JSON.parse(new TextDecoder().decode(u8.slice(12,12+hl))),base=12+hl;
+    if(head.sayAs){const have=new Set((S.sayAs||'').split('\n').map(l=>l.split('=')[0].trim().toLowerCase()));const add=head.sayAs.split('\n').filter(l=>l.includes('=')&&!have.has(l.split('=')[0].trim().toLowerCase()));if(add.length){S.sayAs=((S.sayAs||'').trim()+'\n'+add.join('\n')).trim();$('sayAs').value=S.sayAs;applySettings()}}
     const bySrc=new Map(head.entries.map(x=>[x.src,x]));let n=0;
     for(const it of ITEMS()){if(it.kind!=='line')continue;const x=bySrc.get(srcKey(it));if(!x)continue;
-      await ttsPut(rkey(it.id),{who:it.who,src:x.src,voice:x.voice,wav:new Blob([u8.slice(base+x.off,base+x.off+x.len)],{type:'audio/wav'})});haveTts.add(it.id);n++}
+      await ttsPut(rkey(it.id),{who:it.who,src:x.src,voice:x.voice,say:x.say,wav:new Blob([u8.slice(base+x.off,base+x.off+x.len)],{type:'audio/wav'})});haveTts.add(it.id);n++}
     renderNat();
     natMsg(n?`Loaded ${n} of ${head.entries.length} lines into “${doc.title}”.${n<head.entries.length?' The rest don’t match this script’s text (if you fixed lines on one device but not the other, make those again on the Mac).':''}`:`None of the lines in that pack match “${doc.title}”. Open the same script first, then load the pack.`);
   }catch(x){natMsg('That file isn’t an Off Book cue pack.')}
