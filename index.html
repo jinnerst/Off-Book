@@ -195,7 +195,9 @@ table.prog{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
 <section class="sheet" id="shCast" aria-label="Cast and voices">
   <header><h2>Cast and voices</h2><button data-close>Done</button></header>
   <div class="body">
-    <p class="hint">Tick the part (or parts) you play. Everyone else is read by the computer voice you pick, or by your own recording if you've made one for that line.</p>
+    <div class="row"><button id="sndCheck" class="go">🔊 Sound check</button><button id="reVoice">Give everyone new voices</button></div>
+    <p class="note" id="sndInfo"></p>
+    <p class="hint">Tick the part (or parts) you play. Everyone else gets their own voice from the ones on this device, or your own recording if you've made one for that line.</p>
     <ul class="cast" id="castList"></ul>
     <h3>Fixing the cast list</h3>
     <p class="hint">If one person shows up under two names (HAMLET and HAM), use “Same as” to merge them. To change who says a single line, tap that line in the script.</p>
@@ -284,6 +286,9 @@ table.prog{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
     <p>A short tone plays and it says the right words. Then pick up from that word. You can change this in Settings.</p>
     <h3>Buttons while running</h3>
     <p><b>Back</b> redoes your line from its cue. <b>Line!</b> gives you the next few words. <b>Skip</b> moves on.</p>
+    <h3>If you can't hear the voices</h3>
+    <p>Check that the side switch isn't on Silent (no orange showing) and the volume is up. Then try ☰ › Cast and voices › Sound check.</p>
+    <p>If Sound check is silent too, open the app in a Safari tab instead of from the Home Screen icon, and check that Settings › Accessibility › Spoken Content has at least one English voice downloaded.</p>
     <h3>Tips</h3>
     <p>Earbuds help: the mic won't hear the cue voices, and on the iPhone the voices stay loud. To change who says a line, or to start from a particular line, tap it in the script.</p>
   </div>
@@ -666,10 +671,37 @@ function loadVoices(){
   if(!window.speechSynthesis)return;
   const all=speechSynthesis.getVoices();
   VOICES=all.filter(v=>/^en[-_]/i.test(v.lang)&&!NOVELTY.test(v.name));
-  VOICES.sort((a,b)=>(b.localService-a.localService)||(/enhanced|premium/i.test(b.name)-/enhanced|premium/i.test(a.name))||a.name.localeCompare(b.name));
-  const opt=VOICES.map(v=>`<option value="${esc(v.voiceURI)}">${esc(v.name)} (${esc(v.lang.replace('_','-'))})</option>`).join('');
+  // voices that are surely on the phone come first; Enhanced/Premium ones may be listed but not downloaded
+  const rank=v=>(BAD.has(v.voiceURI)?10:0)+(v.default?0:/compact/i.test(v.voiceURI)?1:/enhanced|premium|siri/i.test(v.name+v.voiceURI)?4:v.localService?2:3);
+  VOICES.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+  const opt=VOICES.map(v=>`<option value="${esc(v.voiceURI)}">${esc(v.name)} (${esc(v.lang.replace('_','-'))})${rank(v)>=4?' – may need download':''}</option>`).join('');
   $('myVoice').innerHTML='<option value="">Default</option>'+opt;$('myVoice').value=S.myVoice;
+  if(doc&&assignVoices())saveDoc();
   if($('shCast').classList.contains('open'))renderCast();
+}
+// Give every other character their own voice from the ones on this device, so the Cast list shows real names.
+let BAD=new Set(store.get('badVoices',[]));
+function goodVoices(){return VOICES.filter(v=>!BAD.has(v.voiceURI)&&!/enhanced|premium|siri/i.test(v.name+v.voiceURI))}
+function assignVoices(){
+  if(!doc||!VOICES.length)return false;
+  const pool=goodVoices().length?goodVoices():VOICES.filter(v=>!BAD.has(v.voiceURI));if(!pool.length)return false;
+  const c=charCounts(),others=Object.keys(c).filter(n=>!doc.mine.includes(n)).sort((a,b)=>c[b]-c[a]);
+  const used=new Set(others.map(n=>doc.voices[n]&&doc.voices[n].uri).filter(Boolean));
+  let changed=false,k=0;
+  const PITCH=[1,0.85,1.15,0.75,1.25];
+  others.forEach(n=>{
+    const v=doc.voices[n];
+    if(v&&v.uri&&pool.some(p=>p.voiceURI===v.uri))return;
+    let pick=pool.find(p=>!used.has(p.voiceURI));
+    const pitch=pick?1:PITCH[(k%PITCH.length)];
+    if(!pick)pick=pool[k%pool.length];
+    k++;used.add(pick.voiceURI);doc.voices[n]={uri:pick.voiceURI,pitch:(v&&v.pitch)||pitch};changed=true;
+  });
+  return changed;
+}
+function markBad(voice,who){
+  if(!voice)return;BAD.add(voice.voiceURI);store.set('badVoices',[...BAD]);
+  if(doc){for(const n in doc.voices)if(doc.voices[n].uri===voice.voiceURI)doc.voices[n].uri='';assignVoices();saveDoc()}
 }
 if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
 function voiceFor(who){
@@ -678,7 +710,8 @@ function voiceFor(who){
   // default: give each character a different voice and pitch
   const others=Object.keys(charCounts()).filter(n=>!doc.mine.includes(n)).sort();
   const i=Math.max(0,others.indexOf(who));
-  return {voice:VOICES.length?VOICES[i%VOICES.length]:null,pitch:[1,0.9,1.12,0.82,1.2][Math.floor(i/Math.max(1,VOICES.length))%5]};
+  const pool=goodVoices();
+  return {voice:pool.length?pool[i%pool.length]:null,pitch:[1,0.85,1.15,0.75,1.25][Math.floor(i/Math.max(1,pool.length))%5]};
 }
 function myVoice(){const f=VOICES.find(x=>x.voiceURI===S.myVoice);return {voice:f||null,pitch:1}}
 
@@ -701,18 +734,29 @@ function tone(kind){
   });
 }
 function spokenText(text){return String(text).replace(/\([^)]*\)|\[[^\]]*\]/g,' ').replace(/\s+/g,' ').trim()}
-function speak(text,v,R){
+function speak(text,v,R,retry){
   return new Promise(ok=>{
     text=spokenText(text);
     if(!text||!window.speechSynthesis)return ok();
     const u=new SpeechSynthesisUtterance(text);
-    if(v&&v.voice){u.voice=v.voice;u.lang=v.voice.lang}
+    if(v&&v.voice){u.voice=v.voice;u.lang=v.voice.lang}else u.lang=S.lang;
     u.pitch=v&&v.pitch||1;u.rate=+S.rate;
-    let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(tm);ok()};
-    const tm=setTimeout(fin,2500+text.split(/\s+/).length*600/ +S.rate);   // iOS sometimes never fires onend
-    const t0=Date.now(),long=text.split(/\s+/).length>=4;let cancelled=false;
-    u.onend=()=>{if(long&&!cancelled&&Date.now()-t0<350)voiceTrouble('ended at once');fin()};
-    u.onerror=e=>{if(!cancelled&&e&&e.error&&!/interrupted|canceled/.test(e.error))voiceTrouble(e.error);fin()};
+    const nw=text.split(/\s+/).length;
+    let done=false,started=false,cancelled=false;
+    const fin=()=>{if(done)return;done=true;clearTimeout(tm);clearTimeout(watch);ok()};
+    // a voice that never starts, or "finishes" instantly, played nothing: try again with the phone's default voice
+    const failed=why=>{
+      if(done||cancelled)return;done=true;clearTimeout(tm);clearTimeout(watch);
+      try{speechSynthesis.cancel()}catch(e){}
+      if(u.voice&&!retry){markBad(u.voice);setTimeout(()=>speak(text,{voice:null,pitch:v&&v.pitch},R,true).then(ok),200)}
+      else{voiceTrouble(why);ok()}
+    };
+    const tm=setTimeout(fin,2500+nw*600/ +S.rate);   // iOS sometimes never fires onend
+    const watch=setTimeout(()=>{if(!started)failed('never started')},2500);
+    const t0=Date.now();
+    u.onstart=()=>{started=true};
+    u.onend=()=>{if(nw>=2&&Date.now()-t0<300)failed('ended at once');else fin()};
+    u.onerror=e=>{if(e&&e.error&&/interrupted|canceled/.test(e.error))fin();else failed(e&&e.error||'error')};
     if(R)R.cancels.push(()=>{cancelled=true;try{speechSynthesis.cancel()}catch(e){}fin()});
     const ss=speechSynthesis;
     try{ss.resume()}catch(e){}
@@ -741,7 +785,7 @@ async function playItem(it,R,tail){
 function shortDir(t){const m=t.match(/^.*?[.!?](?=\s|$)/);let s=(m?m[0]:t).trim();const w=s.split(/\s+/);if(w.length>18)s=w.slice(0,16).join(' ')+'…';return s}
 function voiceTrouble(why){
   if(ttsWarned)return;ttsWarned=true;
-  toast('The other characters’ voice didn’t play ('+why+'). Check the volume, and that the side switch isn’t on Silent (no orange showing). Then tap ▶ next to a name in Cast and voices to test.');
+  toast('The voices aren’t playing on this device ('+why+'). Check the volume, and that the side switch isn’t on Silent (no orange showing). Then try ☰ › Cast and voices › Sound check.');
 }
 function stopSound(){try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}try{curAudio&&curAudio.pause()}catch(e){}}
 const wait=(ms,R)=>new Promise(ok=>{const t=setTimeout(ok,ms);if(R)R.cancels.push(()=>{clearTimeout(t);ok()})});
@@ -765,7 +809,7 @@ function addScript(title,lines,rawText){
 }
 async function openDoc(sid){
   const d=store.get('s.'+sid,null);if(!d)return;
-  doc=d;store.set('cur',sid);stats=store.get('st.'+sid,{});
+  doc=d;store.set('cur',sid);stats=store.get('st.'+sid,{});doc.voices=doc.voices||{};if(assignVoices())saveDoc();
   const pos=store.get('pos.'+sid,{si:0});
   si=pos.si||0;rebuild();
   await refreshRecs();render();renderLib();
@@ -1232,7 +1276,7 @@ function renderCast(){
   $('castList').innerHTML=names.map(n=>{const me=doc.mine.includes(n),v=doc.voices[n]||{};
     return `<li data-n="${esc(n)}"><input type="checkbox" class="me" aria-label="I play ${esc(n)}"${me?' checked':''}><span class="nm">${esc(n)}<small>${c[n]} line${c[n]>1?'s':''}${me?' · you':''}</small></span>
     <select class="merge" aria-label="Same as"><option value="">Same as…</option>${names.filter(x=>x!==n).map(x=>`<option>${esc(x)}</option>`).join('')}</select>
-    ${me?'':`<div class="vx"><select class="voice" aria-label="Voice for ${esc(n)}"><option value="">Automatic voice</option>${vopts}</select><select class="pitch" aria-label="Pitch"><option value="0.8">Low</option><option value="1">Mid</option><option value="1.2">High</option></select><button class="test">▶</button></div>`}</li>`}).join('');
+    ${me?'':`<div class="vx"><select class="voice" aria-label="Voice for ${esc(n)}"><option value="">Phone’s default voice</option>${vopts}</select><select class="pitch" aria-label="Pitch"><option value="0.8">Low</option><option value="1">Mid</option><option value="1.2">High</option></select><button class="test">▶</button></div>`}</li>`}).join('');
   $('castList').querySelectorAll('li').forEach(li=>{
     const n=li.dataset.n,v=doc.voices[n]||{};
     const vs=li.querySelector('.voice'),ps=li.querySelector('.pitch');
@@ -1241,13 +1285,22 @@ function renderCast(){
 }
 $('castList').addEventListener('change',e=>{
   const li=e.target.closest('li');if(!li||!doc)return;const n=li.dataset.n;
-  if(e.target.classList.contains('me')){$('toast').classList.remove('open');doc.mine=e.target.checked?[...new Set([...doc.mine,n])]:doc.mine.filter(x=>x!==n);saveDoc();renderCast();rebuild();render()}
+  if(e.target.classList.contains('me')){$('toast').classList.remove('open');doc.mine=e.target.checked?[...new Set([...doc.mine,n])]:doc.mine.filter(x=>x!==n);assignVoices();saveDoc();renderCast();rebuild();render()}
   if(e.target.classList.contains('merge')&&e.target.value){const to=e.target.value;doc.items.forEach(it=>{if(it.who===n)it.who=to});if(doc.mine.includes(n)){doc.mine=[...new Set(doc.mine.filter(x=>x!==n).concat(to))]}saveDoc();renderCast();rebuild();render()}
   if(e.target.classList.contains('voice')||e.target.classList.contains('pitch')){doc.voices[n]={uri:li.querySelector('.voice').value,pitch:+li.querySelector('.pitch').value};saveDoc()}
 });
+$('sndCheck').onclick=async()=>{
+  unlockAudio();
+  $('sndInfo').textContent=`${window.speechSynthesis?VOICES.length+' English voices found on this device.':'This browser has no speech voices.'} Playing a beep, then the phone’s default voice…`;
+  await tone('slip');
+  await speak('Sound check. If you can hear me, the voices are working.',{voice:null},null,true);
+  $('sndInfo').textContent+=' Done. If you heard the beep but no voice, or nothing at all, see the tips under Help.';
+};
+$('reVoice').onclick=()=>{if(!doc)return;doc.voices={};BAD=new Set();store.set('badVoices',[]);assignVoices();saveDoc();renderCast()};
 $('castList').addEventListener('click',e=>{
   if(!e.target.classList.contains('test'))return;unlockAudio();
   const n=e.target.closest('li').dataset.n,it=ITEMS().find(x=>x.who===n);
+  $('sndInfo').textContent='Testing '+n+'’s voice…';
   speak(it?it.text.split(/\s+/).slice(0,14).join(' '):'Hello there.',voiceFor(n));
 });
 
