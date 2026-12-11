@@ -225,7 +225,7 @@ table.prog{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
     <select id="quiet"><option value="0">Never (I'll say “line” or tap Line!)</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="12">12 seconds</option></select>
     <p class="hint">You can always say “line” out loud to get the next few words.</p>
     <label for="strict">How strict</label>
-    <select id="strict"><option value="exact">Word-perfect</option><option value="normal">Normal: forgive near-misses on long words</option></select>
+    <select id="strict"><option value="exact">Word-perfect (only common sound-alikes forgiven)</option><option value="normal">Normal: words that sound the same count as right</option></select>
     <label class="tog"><input type="checkbox" id="names"> Go easy on names (capitalized words)</label>
     <label for="alts">Names and hard words</label>
     <textarea id="alts" style="min-height:90px" placeholder="Siobhan = shivon, chevonne&#10;Mrs. Gibbs = misses gibbs"></textarea>
@@ -337,6 +337,40 @@ function fixA(a,get,set){for(let i=0;i+1<a.length;i++)if(get(a[i])==='a'&&MAG.ha
 // homophones the recognizer swaps freely; saying one for the other is not a slip
 const HOMO=[['to','too','two'],['there','their','theyre'],['your','youre'],['its','its'],['for','four','fore'],['know','no'],['right','write','rite'],['here','hear'],['whos','whose'],['then','than'],['oh','o','owe'],['ill','aisle','isle'],['wed','weed'],['were','were'],['by','buy','bye'],['one','won'],['our','hour','are'],['new','knew'],['through','threw'],['wait','weight'],['week','weak'],['whole','hole'],['weather','whether'],['wood','would'],['see','sea'],['meet','meat'],['peace','piece'],['ok','okay'],['alright','allright'],['till','until'],['yeah','yes'],['dont','do not']];
 const HOMOMAP=new Map();HOMO.forEach(g=>g.forEach(w=>HOMOMAP.set(w,g[0])));
+// Rough "how it sounds" key (Metaphone): there/their, right/write, knew/new, red/read all match.
+const MPC=new Map();
+function metaphone(w){
+  if(MPC.has(w))return MPC.get(w);
+  let x=w.toLowerCase().replace(/[^a-z]/g,'');const orig=x;
+  x=x.replace(/^(kn|gn|pn|ae|wr)/,m=>m[1]).replace(/^x/,'s').replace(/^wh/,'w').replace(/([^aeiou])e$/,'$1');
+  const V=c=>'aeiou'.includes(c||'#');let out='';const n=x.length;
+  for(let i=0;i<n;i++){
+    const c=x[i],p=x[i-1],q=x[i+1],r=x[i+2];
+    if(c===p&&c!=='c')continue;
+    switch(c){
+      case'a':case'e':case'i':case'o':case'u':if(i===0)out+='A';break;
+      case'b':if(!(i===n-1&&p==='m'))out+='B';break;
+      case'c':if(q==='i'&&r==='a'||q==='h'){out+=p==='s'?'K':'X';if(q==='h')i++}else if('iey'.includes(q||'#')){if(p!=='s')out+='S'}else out+='K';break;
+      case'd':if(q==='g'&&'iey'.includes(r||'#')){out+='J';i++}else out+='T';break;
+      case'g':if(q==='h'){if(i+2<n&&!V(r)){i++;break}if(i+2>=n){i++;break}out+='K';i++;break}
+        if(q==='n'&&(i+2===n||(x.slice(i+1)==='ned')))break;
+        out+='iey'.includes(q||'#')?'J':'K';break;
+      case'h':if(V(q)&&!'cgpst'.includes(p||'#'))out+='H';break;
+      case'k':if(p!=='c')out+='K';break;
+      case'p':if(q==='h'){out+='F';i++}else out+='P';break;
+      case'q':out+='K';break;
+      case's':if(q==='h'){out+='X';i++}else if(q==='i'&&'oa'.includes(r||'#'))out+='X';else out+='S';break;
+      case't':if(q==='i'&&'oa'.includes(r||'#'))out+='X';else if(q==='h'){out+='0';i++}else if(!(q==='c'&&r==='h'))out+='T';break;
+      case'v':out+='F';break;
+      case'w':case'y':if(V(q)&&!(c==='w'&&V(p)))out+=c.toUpperCase();break;
+      case'x':out+='KS';break;
+      case'z':out+='S';break;
+      default:out+=c.toUpperCase();
+    }
+  }
+  if(!out)out=orig.toUpperCase();
+  MPC.set(w,out);return out;
+}
 function same(h,sw,o){
   const s=sw.w;
   if(h===s)return true;
@@ -344,6 +378,7 @@ function same(h,sw,o){
   const a=o.alts&&o.alts.get(s);if(a&&a.has(h))return true;
   if(o.names&&sw.name&&h[0]===s[0]&&Math.abs(h.length-s.length)<=3&&sim(h,s)>=0.6)return true;
   if(o.relaxed&&s.length>=6&&h.length>=5&&sim(h,s)>=0.8)return true;
+  if(o.sound&&h.length>=3&&s.length>=3&&metaphone(h)===metaphone(s))return true;
   return false;
 }
 function parseHeard(text){return fixA(String(text).split(/\s+/).flatMap(normTok).filter(w=>!FILL.has(w)),x=>x,(x,v,a,i)=>{a[i]=v})}
@@ -566,7 +601,7 @@ function applySettings(){
     // also each word of a multi-word name on its own
     const aw=a.trim().split(/\s+/).flatMap(normTok);if(aw.length>1)aw.forEach(w=>{if(!alts.has(w))alts.set(w,new Set())});
   }
-  opts={alts,names:S.names,relaxed:S.strict!=='exact'};
+  opts={alts,names:S.names,relaxed:S.strict!=='exact',sound:S.strict!=='exact'};
   store.set('settings',S);
 }
 function bindSettings(){
@@ -605,8 +640,10 @@ function myVoice(){const f=VOICES.find(x=>x.voiceURI===S.myVoice);return {voice:
 let actx=null,curAudio=null;
 function unlockAudio(){
   try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
-  try{if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}
+  // iPhone only lets a page talk after a tap; say something tiny during the tap to open the door
+  try{if(window.speechSynthesis&&!ttsOpen){ttsOpen=true;speechSynthesis.resume();const u=new SpeechSynthesisUtterance('.');u.volume=0.01;u.rate=2;speechSynthesis.speak(u)}}catch(e){}
 }
+let ttsOpen=false,ttsWarned=false;
 function tone(kind){
   return new Promise(ok=>{
     try{
@@ -627,9 +664,14 @@ function speak(text,v,R){
     u.pitch=v&&v.pitch||1;u.rate=+S.rate;
     let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(tm);ok()};
     const tm=setTimeout(fin,2500+text.split(/\s+/).length*600/ +S.rate);   // iOS sometimes never fires onend
-    u.onend=fin;u.onerror=fin;
-    if(R)R.cancels.push(()=>{try{speechSynthesis.cancel()}catch(e){}fin()});
-    speechSynthesis.cancel();speechSynthesis.speak(u);
+    const t0=Date.now(),long=text.split(/\s+/).length>=4;let cancelled=false;
+    u.onend=()=>{if(long&&!cancelled&&Date.now()-t0<350)voiceTrouble('ended at once');fin()};
+    u.onerror=e=>{if(!cancelled&&e&&e.error&&!/interrupted|canceled/.test(e.error))voiceTrouble(e.error);fin()};
+    if(R)R.cancels.push(()=>{cancelled=true;try{speechSynthesis.cancel()}catch(e){}fin()});
+    const ss=speechSynthesis;
+    try{ss.resume()}catch(e){}
+    // never start speaking straight after a cancel: iPhone Safari silently drops it
+    if(ss.speaking||ss.pending){ss.cancel();setTimeout(()=>ss.speak(u),180)}else ss.speak(u);
   });
 }
 function playBlob(blob,R){
@@ -651,6 +693,10 @@ async function playItem(it,R,tail){
   return speak(text,v,R);
 }
 function shortDir(t){const m=t.match(/^.*?[.!?](?=\s|$)/);let s=(m?m[0]:t).trim();const w=s.split(/\s+/);if(w.length>18)s=w.slice(0,16).join(' ')+'…';return s}
+function voiceTrouble(why){
+  if(ttsWarned)return;ttsWarned=true;
+  toast('The other characters’ voice didn’t play ('+why+'). Check the volume, and that the side switch isn’t on Silent (no orange showing). Then tap ▶ next to a name in Cast and voices to test.');
+}
 function stopSound(){try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}try{curAudio&&curAudio.pause()}catch(e){}}
 const wait=(ms,R)=>new Promise(ok=>{const t=setTimeout(ok,ms);if(R)R.cancels.push(()=>{clearTimeout(t);ok()})});
 
@@ -966,6 +1012,7 @@ async function runOnce(R,i,from,to){
       if(res.back){i=prevLine(i,from);delete doneRes[it.id];continue}
       record(it,res);repaint(it.id);if(!mineInRun.includes(it.id))mineInRun.push(it.id);
       if(!res.skipped)await tone('ok');
+      await wait(300,R);
       i++;continue;
     }
     const res=await playOther(it,R);if(R.stopped)break;
