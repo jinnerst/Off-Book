@@ -182,6 +182,7 @@ table.prog{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
     <label for="photo">Paper script: photograph the pages</label>
     <input type="file" id="photo" accept="image/*" multiple>
     <p class="hint">Pick several photos at once, in page order. Flat pages in good light read best. Reading takes about 10 to 20 seconds a page.</p>
+    <label class="tog"><input type="checkbox" id="trim" checked> Skip title page, rights notices, cast list and prop lists</label>
     <label for="title">Title</label>
     <input type="text" id="title" placeholder="e.g. Our Town">
     <label for="txt">The text (check it, or paste here)</label>
@@ -224,8 +225,8 @@ table.prog{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
     <label for="quiet">If I go quiet in levels 3 to 5, give me the line after</label>
     <select id="quiet"><option value="0">Never (I'll say “line” or tap Line!)</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="12">12 seconds</option></select>
     <p class="hint">You can always say “line” out loud to get the next few words.</p>
-    <label for="strict">How strict</label>
-    <select id="strict"><option value="exact">Word-perfect (only common sound-alikes forgiven)</option><option value="normal">Normal: words that sound the same count as right</option></select>
+    <label for="strict">How close it needs to be</label>
+    <select id="strict"><option value="gist">Gist: sound-alikes, contractions and little words don’t count</option><option value="normal">Close: sound-alikes are fine, every word counts</option><option value="exact">Word-perfect</option></select>
     <label class="tog"><input type="checkbox" id="names"> Go easy on names (capitalized words)</label>
     <label for="alts">Names and hard words</label>
     <textarea id="alts" style="min-height:90px" placeholder="Siobhan = shivon, chevonne&#10;Mrs. Gibbs = misses gibbs"></textarea>
@@ -309,6 +310,9 @@ function numWords(s){
   if(s.length===4&&n>=1100&&n<=2099&&!(n>=2000&&n<2010)){const a=Math.floor(n/100),b=n%100;return n2w(a)+' '+(b===0?'hundred':b<10?'oh '+n2w(b):n2w(b))}
   return n2w(n);
 }
+let GIST=false;
+const CONTR={im:'i am',youre:'you are',theyre:'they are',dont:'do not',doesnt:'does not',didnt:'did not',cant:'can not',cannot:'can not',wont:'will not',isnt:'is not',arent:'are not',wasnt:'was not',werent:'were not',havent:'have not',hasnt:'has not',hadnt:'had not',couldnt:'could not',wouldnt:'would not',shouldnt:'should not',ive:'i have',youve:'you have',weve:'we have',theyve:'they have',youll:'you will',theyll:'they will',itll:'it will',hes:'he is',shes:'she is',thats:'that is',whats:'what is',theres:'there is',heres:'here is',wheres:'where is',whos:'who is',lets:'let us',its:'it is',id:'i would',youd:'you would',hed:'he would',shed:'she would',theyd:'they would',ill:'i will',aint:'is not',yall:'you all',oclock:'o clock'};
+const SMALL=new Set(['a','an','the','and','but','so','oh','well','just','that','then','now','yes','yeah','no','oh','uh','um','ah','okay','ok','very','really','of','to','in','on','at','for','is','it','i','you','do','its','this','like','all','be','will','am','are','was','were','have','has','got','here','there','some','any','one']);
 function normTok(t){
   const out=[];
   for(let part of String(t).split(/[-–—\/]+/)){
@@ -321,6 +325,7 @@ function normTok(t){
     if((m=s.match(/^(\d+)(st|nd|rd|th)$/))){const v=+m[1];out.push(...(ORD[v]?[ORD[v]]:numWords(m[1]).split(' ')));continue}
     s=s.replace(/'/g,'');
     if(ABBR[s]){out.push(...ABBR[s].split(' '));continue}
+    if(GIST&&CONTR[s]){out.push(...CONTR[s].split(' '));continue}
     out.push(s);
   }
   return out;
@@ -378,7 +383,10 @@ function same(h,sw,o){
   const a=o.alts&&o.alts.get(s);if(a&&a.has(h))return true;
   if(o.names&&sw.name&&h[0]===s[0]&&Math.abs(h.length-s.length)<=3&&sim(h,s)>=0.6)return true;
   if(o.relaxed&&s.length>=6&&h.length>=5&&sim(h,s)>=0.8)return true;
-  if(o.sound&&h.length>=3&&s.length>=3&&metaphone(h)===metaphone(s))return true;
+  if(o.sound&&h.length>=(o.gist?2:3)&&s.length>=(o.gist?2:3)&&metaphone(h)===metaphone(s))return true;
+  if(o.gist&&SMALL.has(h)&&SMALL.has(s))return true;
+  // accents: a word that sounds close (one consonant sound off, or nearly the same spelling) counts
+  if(o.gist&&h.length>=4&&s.length>=4){const a=metaphone(h),b=metaphone(s);if(a.length>=3&&b.length>=3&&lev(a,b)<=1&&a[0]===b[0])return true;if(sim(h,s)>=0.75)return true}
   return false;
 }
 function parseHeard(text){return fixA(String(text).split(/\s+/).flatMap(normTok).filter(w=>!FILL.has(w)),x=>x,(x,v,a,i)=>{a[i]=v})}
@@ -436,10 +444,10 @@ function alignLine(E,H,o){
   return {ej,st,heard};
 }
 // earliest word that's wrong or left out AND that the speaker has clearly gone past (2 right words after it)
-function confirmedSlip(st,skip){
+function confirmedSlip(st,skip,E){
   let after=0;const ok=[];
   for(let k=st.length-1;k>=0;k--){ok[k]=after;if(st[k]==='m')after++}
-  for(let k=0;k<st.length;k++)if(st[k]!=='m'&&!(skip&&skip(k))&&ok[k]>=2)return k;
+  for(let k=0;k<st.length;k++)if(st[k]!=='m'&&!(skip&&skip(k))&&!(GIST&&E&&SMALL.has(E[k].w))&&ok[k]>=2)return k;
   return -1;
 }
 
@@ -455,7 +463,7 @@ function isHead(t){
   return /^(PROLOGUE|EPILOGUE)\.?$/i.test(t);
 }
 function isTrans(t){return t===t.toUpperCase()&&/^(CUT TO|FADE (IN|OUT|TO BLACK)|DISSOLVE TO|SMASH CUT TO|MATCH CUT TO|BLACKOUT|CURTAIN|END OF (ACT|SCENE|PLAY)|THE END|INTERMISSION|LIGHTS? (UP|DOWN|OUT|FADE|RISE))\b.*$/.test(t)&&t.length<60}
-const NOTNAME=new Set(['NO','YES','OK','OKAY','OH','AH','WHAT','STOP','HEY','THE','THE END','END','CURTAIN','BLACKOUT','INTERMISSION','CONTINUED','MORE','CUT TO','FADE IN','FADE OUT','LATER','CONTINUOUS','BACK TO SCENE','LIGHTS UP','LIGHTS DOWN','SILENCE','PAUSE','BEAT','DARKNESS','TITLE','SUPER','INSERT','MONTAGE','FLASHBACK','SETTING','TIME','PLACE','CHARACTERS','CAST','CAST OF CHARACTERS','DRAMATIS PERSONAE','PROLOGUE','EPILOGUE','NOTE','NOTES','SCENE','ACT','HELLO','HI','WHY','HOW','WHO','WHERE','WHEN','GOOD','WELL','NOW','HELP','PLEASE','THANK YOU','SORRY','GO','COME','WAIT','LOOK','LISTEN','RUN','NEVER','ALWAYS','REALLY','WOW','HUH','HMM','UH','UM','MM','OOH','AAH','EH']);
+const NOTNAME=new Set(['NO','YES','OK','OKAY','OH','AH','WHAT','STOP','HEY','THE','THE END','END','CURTAIN','BLACKOUT','INTERMISSION','CONTINUED','MORE','CUT TO','FADE IN','FADE OUT','LATER','CONTINUOUS','BACK TO SCENE','LIGHTS UP','LIGHTS DOWN','SILENCE','PAUSE','BEAT','DARKNESS','TITLE','SUPER','INSERT','MONTAGE','FLASHBACK','SETTING','TIME','PLACE','CHARACTERS','CAST','CAST OF CHARACTERS','DRAMATIS PERSONAE','PROLOGUE','EPILOGUE','NOTE','NOTES','SCENE','ACT','CAUTION','WARNING','COPYRIGHT','IMPORTANT','PLEASE NOTE','SPECIAL NOTE','NOTE ON THE TEXT','ROYALTY','ROYALTIES','PUBLISHED','PUBLISHER','PRODUCTION','PRODUCTION HISTORY','PRODUCTION NOTE','AUTHOR','AUTHORS NOTE','PLAYWRIGHT','ISBN','CONTENTS','DEDICATION','ACKNOWLEDGMENTS','ACKNOWLEDGEMENTS','SYNOPSIS','RUNNING TIME','MUSIC','SONGS','SOUND','LIGHTS','PROPS','PROPERTY LIST','COSTUME PLOT','THE PLACE','THE TIME','THE SETTING','TIME AND PLACE','HELLO','HI','WHY','HOW','WHO','WHERE','WHEN','GOOD','WELL','NOW','HELP','PLEASE','THANK YOU','SORRY','GO','COME','WAIT','LOOK','LISTEN','RUN','NEVER','ALWAYS','REALLY','WOW','HUH','HMM','UH','UM','MM','OOH','AAH','EH']);
 function cleanName(s){return s.replace(/\([^)]*\)?/g,' ').replace(/[\s:.]+$/,'').replace(/\s+/g,' ').trim()}
 function isCap(s){
   if(s.length<2||s.length>32)return false;
@@ -534,6 +542,42 @@ function parseScript(lines){
   out.forEach((it,i)=>it.id=i+1);
   return out;
 }
+// Front and back matter: title page, rights and publisher notices, contents, cast list, production
+// history before the play starts; prop, costume and sound lists after it ends.
+const CASTHEAD=/^(the )?(characters|cast( of characters| list)?|dramatis person(ae|æ)|persons of the play|people of the play)\b/i;
+const FIRSTPERSON=/\b(i|i'm|i’m|me|my|you|your|we|us|our)\b/i;
+function trimMatter(items){
+  items=items.map(x=>Object.assign({},x));
+  const heads=items.map((x,i)=>x.kind==='head'?i:-1).filter(i=>i>=0);
+  // a cast list: names with short descriptions, each character once
+  items.forEach((x,i)=>{
+    if(!(x.kind==='dir'||x.kind==='head')||x.text.length>40||!CASTHEAD.test(x.text.trim()))return;
+    const nextHead=heads.find(h=>h>i),seen=new Set();
+    for(let j=i+1;j<items.length;j++){
+      const y=items[j];
+      if(y.kind==='head')break;
+      if(y.kind!=='line')continue;
+      if(nextHead===undefined&&(seen.has(y.who)||y.text.length>160||/[?!]/.test(y.text)||FIRSTPERSON.test(y.text)))break;
+      seen.add(y.who);y.kind='dir';y.text=y.who+(y.text?' — '+y.text:'');y.who='';
+    }
+  });
+  const scenes=buildScenes(items);
+  const n={};items.forEach(x=>{if(x.kind==='line')n[x.who]=(n[x.who]||0)+1});
+  let firstLine=items.findIndex(x=>x.kind==='line'&&n[x.who]>=2);
+  if(firstLine<0)firstLine=items.findIndex(x=>x.kind==='line');
+  if(firstLine<0)return {items,cut:0};
+  let start=firstLine;
+  const sc=scenes.find(s=>firstLine>=s.from&&firstLine<s.to);
+  if(sc&&sc.head)start=sc.from;                                   // keep the scene heading and its setting
+  else if(firstLine>0&&items[firstLine-1].kind==='dir'&&items[firstLine-1].text.length<400&&!/copyright|©|rights|caution|permission|royalt|publish|isbn|printed|all rights/i.test(items[firstLine-1].text))start=firstLine-1;
+  // the end: keep a short closing direction or two after the last speech, drop lists after that
+  let lastLine=-1;items.forEach((x,i)=>{if(x.kind==='line')lastLine=i});
+  let end=lastLine+1,kept=0;
+  while(end<items.length&&kept<2&&items[end].kind==='dir'&&items[end].text.length<200&&!/^(property|props?|costume|sound|light|furniture|production|set) (list|plot|notes?|effects)/i.test(items[end].text)){end++;kept++}
+  const out=items.slice(start,end);
+  out.forEach((x,i)=>x.id=i+1);
+  return {items:out,cut:start+(items.length-end)};
+}
 function textToLines(text){
   return String(text).replace(/\r/g,'').split('\n').map(s=>{
     const lead=(s.match(/^[ \t]*/)[0]).replace(/\t/g,'    ').length;
@@ -566,7 +610,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('ob.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ob.'+k,JSON.stringify(v))}catch(e){toast('This device is out of storage space for scripts. Remove an old script in Scripts.')}},del(k){try{localStorage.removeItem('ob.'+k)}catch(e){}}};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const S=Object.assign({fs:22,theme:'dark',lang:'en-US',strict:'normal',names:true,alts:'',rate:1,readDirs:'off',repeat:'clean',repScenes:false,cue:'tail',slip:'both',quiet:5,scope:'scene',order:'in',requeue:true,myVoice:'',lvl:2},store.get('settings',{}));
+const S=Object.assign({fs:22,theme:'dark',lang:'en-US',strict:'gist',sv:2,names:true,alts:'',rate:1,readDirs:'off',repeat:'clean',repScenes:false,cue:'tail',slip:'both',quiet:5,scope:'scene',order:'in',requeue:true,myVoice:'',lvl:2},store.get('settings',{}));
 let opts={};
 let doc=null;          // {sid,title,items,mine:[],voices:{}}
 let scenes=[],si=0,selId=null,stats={};
@@ -601,11 +645,13 @@ function applySettings(){
     // also each word of a multi-word name on its own
     const aw=a.trim().split(/\s+/).flatMap(normTok);if(aw.length>1)aw.forEach(w=>{if(!alts.has(w))alts.set(w,new Set())});
   }
-  opts={alts,names:S.names,relaxed:S.strict!=='exact',sound:S.strict!=='exact'};
+  GIST=S.strict==='gist';
+  opts={alts,names:S.names,relaxed:S.strict!=='exact',sound:S.strict!=='exact',gist:GIST};
   store.set('settings',S);
 }
 function bindSettings(){
-  if(S.readDirs===true)S.readDirs='full';if(S.readDirs===false)S.readDirs='off';
+  if(S.readDirs===true)S.readDirs='full';
+  if(!S.sv||S.sv<2){S.strict='gist';S.sv=2}if(S.readDirs===false)S.readDirs='off';
   for(const id of ['fs','theme','lang','strict','alts','rate','cue','slip','quiet','scope','order','myVoice','readDirs','repeat']){
     const el=$(id);el.value=S[id];
     el.addEventListener('input',()=>{S[id]=el.type==='range'||id==='quiet'?+el.value:el.value;applySettings();if(id==='fs'&&doc)render()});
@@ -706,7 +752,8 @@ function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;r
 function saveDoc(){if(doc)store.set('s.'+doc.sid,doc)}
 function saveStats(){if(doc)store.set('st.'+doc.sid,stats)}
 function addScript(title,lines,rawText){
-  const items=parseScript(lines);
+  let items=parseScript(lines),cut=0;
+  if($('trim').checked&&items.some(i=>i.kind==='line')){const t=trimMatter(items);items=t.items;cut=t.cut;if(cut)setTimeout(()=>toast(`Skipped ${cut} section${cut>1?'s':''} of front and back matter (title page, rights notices, cast list and the like). If something you need is missing, add the script again with “Skip title page…” turned off.`),900)}
   if(!items.some(i=>i.kind==='line')){toast('I couldn’t find any character names in that text. Speeches need to start with the name in capitals, like “EMILY. Mama, am I good looking?”');return false}
   const sid=hash(title+'|'+rawText.length+'|'+rawText.slice(0,2000));
   doc={sid,title:title||'Untitled',items,mine:[],voices:{}};
@@ -873,15 +920,15 @@ function listenLine(it,R){
       A.ej=r.ej;
       for(let k=0;k<r.ej;k++)if(r.st[k]==='m')A.revealed.add(A.p+k);
       A.next=A.p+r.ej;
-      const k=confirmedSlip(r.st,k=>A.slipped.has(A.p+k));
+      const k=confirmedSlip(r.st,k=>A.slipped.has(A.p+k),Er);
       repaint(it.id);
       if(k>=0){slip(A.p+k);return}
       clearTimeout(A.settle);
       if(r.ej===Er.length&&Er.length){
-        const lastOk=r.st[r.ej-1]==='m'||A.slipped.has(A.p+r.ej-1);
+        const lastOk=r.st[r.ej-1]==='m'||A.slipped.has(A.p+r.ej-1)||(GIST&&SMALL.has(Er[r.ej-1].w)&&r.st.slice(0,-1).some(x=>x==='m'));
         if(lastOk){done();return}
         // last word not right yet: give the recognizer a moment to settle
-        A.settle=setTimeout(()=>{if(A.over||A.busy)return;const kk=r.st.findIndex((s,i)=>s!=='m'&&!A.slipped.has(A.p+i));slip(A.p+(kk<0?r.ej-1:kk))},1400);
+        A.settle=setTimeout(()=>{if(A.over||A.busy)return;const kk=r.st.findIndex((s,i)=>s!=='m'&&!A.slipped.has(A.p+i)&&!(GIST&&SMALL.has(Er[i].w)));slip(A.p+(kk<0?r.ej-1:kk))},1400);
       }
     };
     const done=()=>{
