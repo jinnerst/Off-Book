@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Off Book">
+<meta name="theme-color" content="#121314">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Off Book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Same family as Live Proof: night ground, warm ink, teal for "you are here", red for mistakes.
+   Literata for the script, Inter for controls. */
+:root{color-scheme:dark;--bg:#121314;--bar:#1a1c1e;--line:#2a2d30;--ink:#ece6da;--dim:#7d786f;--soft:#a9a397;--here:#3cc6b4;--hereBg:rgba(60,198,180,.13);--miss:#ff6b6b;--hint:#e8b04a;--ok:#6fcf8f;--sheet:#1c1e20;--me:#3cc6b4;--bars:#34383c}
+:root[data-theme=light]{color-scheme:light;--bg:#faf7f1;--bar:#f1ede4;--line:#ddd7cb;--ink:#1d1b18;--dim:#a39d92;--soft:#5f5a52;--here:#0f8a7b;--hereBg:rgba(15,138,123,.11);--miss:#d93636;--hint:#b07812;--ok:#278a4a;--sheet:#fffdf8;--me:#0f8a7b;--bars:#d9d2c4}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--bar);border-radius:10px;padding:0 14px;cursor:pointer}
+button:disabled{opacity:.4}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--here);outline-offset:2px}
+select{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 8px;font-size:16px}
+.go{background:var(--here);color:#06201c;border-color:transparent;font-weight:600}
+.go.on{background:var(--miss);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* top bar */
+.top{position:fixed;inset:0 0 auto 0;z-index:5;display:flex;gap:6px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));background:var(--bar);border-bottom:1px solid var(--line)}
+.top #go{min-width:76px;flex:none}
+.top select{flex:1 1 0;max-width:320px}
+.top #lvl{flex:0 1 auto;max-width:150px}
+.top #menu{flex:none;width:44px;padding:0;font-size:20px}
+
+/* script */
+.view{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--topH,64px) + 18px) max(5vw,16px) 60vh}
+.script{max-width:36em;margin:0 auto;font-family:Literata,Georgia,serif;font-size:var(--fs,22px);line-height:1.5}
+.it{border-radius:10px;padding:.35em .55em;margin:0 0 .55em;cursor:pointer;scroll-margin-top:30vh}
+.it.cur{background:var(--hereBg);box-shadow:inset 3px 0 0 var(--here)}
+.who{display:block;font:600 .62em/1.3 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin-bottom:.1em}
+.it.mine .who{color:var(--me)}
+.it.mine .who::after{content:" · you";text-transform:none;letter-spacing:0;font-weight:500;color:var(--dim)}
+.it.dir{font-style:italic;color:var(--dim);font-size:.82em}
+.it.head{font:600 .8em/1.3 Inter,system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--soft);margin-top:1.4em;cursor:default}
+.it .rec-dot{display:inline-block;width:.45em;height:.45em;border-radius:50%;background:var(--hint);margin-left:.4em;vertical-align:.15em}
+.mk{display:block;font:600 .55em/1.4 Inter,system-ui,sans-serif;letter-spacing:.04em;font-style:normal;margin:0 0 .3em;color:var(--hint)}
+.mk.beat{color:var(--soft);text-transform:uppercase;border-top:1px dashed var(--line);padding-top:.5em}
+.mk.end{margin:.4em 0 0}
+.pn{color:var(--dim);font-style:italic;font-size:.85em}
+.w{border-radius:3px}
+.w.hid{color:transparent;background:var(--bars);box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.w.hint{color:var(--soft);letter-spacing:.08em}
+.w.rv{color:var(--ink)}
+.it.mine.lv2 .w.rv{color:var(--dim)}
+.w.pr{color:var(--hint);text-decoration:underline 2px;text-decoration-color:var(--hint);text-underline-offset:.15em}
+.w.sl{color:var(--miss);text-decoration:underline wavy;text-decoration-color:var(--miss);text-underline-offset:.18em}
+.w.sl.hid{background:var(--miss);opacity:.6}
+.w.nx{box-shadow:0 3px 0 var(--here)}
+.w.nx.hid{background:var(--here);opacity:.55}
+.res{font:600 .62em/1 Inter,system-ui,sans-serif;margin-left:.5em;padding:2px 8px;border-radius:99px;vertical-align:.2em;white-space:nowrap}
+.res.clean{color:var(--ok);border:1px solid var(--ok)}
+.res.slip{color:var(--miss);border:1px solid var(--miss)}
+.empty{max-width:30em;margin:0 auto;font-size:17px;color:var(--soft)}
+.empty h1{font:600 clamp(28px,7vw,42px)/1.1 Literata,Georgia,serif;color:var(--ink);margin:0 0 .4em;text-wrap:balance}
+.empty .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.empty ol{padding-left:1.2em}
+
+/* bottom controls */
+.bot{position:fixed;inset:auto 0 0 0;z-index:5;background:var(--bar);border-top:1px solid var(--line);padding:8px max(10px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 8px) max(10px,env(safe-area-inset-left));display:none}
+.bot.open{display:block}
+.stat{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft);min-height:22px;margin-bottom:6px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--dim);flex:none}
+.dot.live{background:var(--here);animation:pulse 1.6s infinite}
+.dot.talk{background:var(--hint)}
+.dot.rec{background:var(--miss);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.heard{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;color:var(--dim)}
+.ctrl{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px}
+.ctrl button{min-height:52px;font-weight:500}
+.ctrl .big{background:var(--here);color:#06201c;border-color:transparent;font-weight:600}
+.ctrl .big.recording{background:var(--miss);color:#fff}
+
+/* popover, sheets, toast */
+.pop{position:fixed;z-index:8;width:min(340px,94vw);background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:none}
+.pop.open{display:block}
+.pop label{font-size:13px;color:var(--soft);display:block;margin:2px 0 4px}
+.pop select{width:100%}
+.pop .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pop .row button{flex:1 1 auto}
+.scrim{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.45);display:none}
+.scrim.open{display:block}
+.sheet{position:fixed;z-index:10;top:0;right:0;bottom:0;width:min(560px,100vw);background:var(--sheet);border-left:1px solid var(--line);transform:translateX(105%);transition:transform .25s;display:flex;flex-direction:column}
+.sheet.open{transform:none}
+.sheet header{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 18px 12px;border-bottom:1px solid var(--line)}
+.sheet h2{font:600 24px/1.1 Literata,Georgia,serif;margin:0;flex:1}
+.sheet .body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 18px calc(env(safe-area-inset-bottom) + 30px);flex:1}
+.sheet h3{font:600 13px/1.3 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin:26px 0 4px}
+.sheet label{display:block;font-weight:500;margin:14px 0 6px}
+.sheet .hint{font-size:14px;color:var(--soft);margin:4px 0 0}
+.sheet textarea{width:100%;min-height:180px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px;font-size:16px;line-height:1.45}
+.sheet select,.sheet input[type=range],.sheet input[type=text]{width:100%}
+.sheet input[type=text]{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 10px;font-size:16px}
+.sheet .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tog{display:flex!important;align-items:center;gap:10px;font-weight:400!important;min-height:44px}
+.tog input{width:22px;height:22px;accent-color:var(--here);flex:none}
+.menu button{display:block;width:100%;text-align:left;margin:0 0 8px;min-height:54px;font-size:17px}
+.menu button small{display:block;font-size:13px;color:var(--soft);font-weight:400;line-height:1.2}
+.cast{list-style:none;margin:8px 0 0;padding:0}
+.cast li{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center}
+.cast .nm{font-weight:600}
+.cast .nm small{display:block;font-weight:400;color:var(--soft);font-size:13px}
+.cast .vx{grid-column:1/4;display:flex;gap:8px}
+.cast .vx select{flex:1}
+.cast .vx button{min-height:40px}
+.cast input[type=checkbox]{width:24px;height:24px;accent-color:var(--here)}
+table.prog{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+.prog th{text-align:left;font-weight:500;color:var(--soft);font-size:13px;padding:6px 4px;border-bottom:1px solid var(--line)}
+.prog td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.prog td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+.note{font-size:14px;color:var(--soft);margin-top:10px}
+.toast{position:fixed;z-index:12;left:50%;bottom:calc(var(--botH,0px) + env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);width:min(440px,92vw);background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:none;font-size:15px}
+.toast.open{display:block}
+.toast .row{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
+.busy{color:var(--hint)}
+</style>
+</head>
+<body>
+
+<header class="top" id="top">
+  <button class="go" id="go" aria-pressed="false">Start</button>
+  <select id="scene" aria-label="Scene"></select>
+  <select id="lvl" aria-label="Level">
+    <option value="1">1 Listen</option>
+    <option value="2">2 Read</option>
+    <option value="3">3 Hints</option>
+    <option value="4">4 Off book</option>
+    <option value="5">5 Cue drill</option>
+  </select>
+  <button id="menu" aria-label="Menu">☰</button>
+</header>
+
+<main class="view" id="view"><div class="script" id="script"></div></main>
+
+<footer class="bot" id="bot">
+  <div class="stat"><span class="dot" id="dot"></span><span id="state">Ready</span><span class="heard" id="heard"></span></div>
+  <div class="ctrl" id="ctrl"></div>
+</footer>
+
+<div class="pop" id="pop" role="dialog" aria-label="Line"></div>
+<div class="toast" id="toast" role="status"></div>
+<div class="scrim" id="scrim"></div>
+
+<section class="sheet" id="shMenu" aria-label="Menu">
+  <header><h2>Off Book</h2><button data-close>Done</button></header>
+  <div class="body menu">
+    <button data-open="shScript">Scripts<small>Open a PDF, photograph paper pages, or paste text</small></button>
+    <button data-open="shCast">Cast and voices<small>Choose who you play and how the others sound</small></button>
+    <button id="mRec">Record cues<small>Read the other parts into the app, one line at a time</small></button>
+    <button data-open="shProg">Progress<small>How each scene is going, and drill your weak lines</small></button>
+    <button data-open="shSet">Settings<small>Prompts, text size, cue drill options</small></button>
+    <button data-open="shHelp">How the levels work</button>
+  </div>
+</section>
+
+<section class="sheet" id="shScript" aria-label="Scripts">
+  <header><h2>Scripts</h2><button data-close>Done</button></header>
+  <div class="body">
+    <label for="lib">Current script</label>
+    <select id="lib"></select>
+    <div class="row"><button id="delScript">Remove this script</button></div>
+    <h3>Add a script</h3>
+    <label for="file">PDF of the script or sides</label>
+    <input type="file" id="file" accept=".pdf,.txt,.fountain,.docx,application/pdf,text/plain">
+    <label for="photo">Paper script: photograph the pages</label>
+    <input type="file" id="photo" accept="image/*" multiple>
+    <p class="hint">Pick several photos at once, in page order. Flat pages in good light read best. Reading takes about 10 to 20 seconds a page.</p>
+    <label for="title">Title</label>
+    <input type="text" id="title" placeholder="e.g. Our Town">
+    <label for="txt">The text (check it, or paste here)</label>
+    <textarea id="txt" placeholder="Paste a scene. Put each speech after the character's name, like&#10;&#10;EMILY. Mama, am I good looking?&#10;MRS. GIBBS. Yes, of course you are."></textarea>
+    <div class="row"><button id="useTxt" class="go">Use this script</button><button id="sample">Load a sample scene</button></div>
+    <p class="note">Scripts and recordings stay on this device. The only thing that leaves it is your voice while the mic is listening, which Apple turns into text.</p>
+  </div>
+</section>
+
+<section class="sheet" id="shCast" aria-label="Cast and voices">
+  <header><h2>Cast and voices</h2><button data-close>Done</button></header>
+  <div class="body">
+    <p class="hint">Tick the part (or parts) you play. Everyone else is read by the computer voice you pick, or by your own recording if you've made one for that line.</p>
+    <ul class="cast" id="castList"></ul>
+    <h3>Fixing the cast list</h3>
+    <p class="hint">If one person shows up under two names (HAMLET and HAM), use “Same as” to merge them. To change who says a single line, tap that line in the script.</p>
+  </div>
+</section>
+
+<section class="sheet" id="shProg" aria-label="Progress">
+  <header><h2>Progress</h2><button data-close>Done</button></header>
+  <div class="body">
+    <div id="progBody"></div>
+    <div class="row"><button id="drillWeak" class="go">Drill my weak lines</button><button id="resetProg">Reset progress</button></div>
+    <p class="note">A line counts as clean when you said it with no slips and no prompts. Weak lines are any you slipped on or needed a prompt for the last time you said them.</p>
+  </div>
+</section>
+
+<section class="sheet" id="shSet" aria-label="Settings">
+  <header><h2>Settings</h2><button data-close>Done</button></header>
+  <div class="body">
+    <h3>When I slip</h3>
+    <label for="slip">If I say a wrong word or skip words</label>
+    <select id="slip">
+      <option value="both">Tone, then say the right words</option>
+      <option value="tone">Tone only, then I go again from there</option>
+      <option value="say">Say the right words (no tone)</option>
+      <option value="mark">Just mark it and keep going</option>
+    </select>
+    <label for="quiet">If I go quiet in levels 3 to 5, give me the line after</label>
+    <select id="quiet"><option value="0">Never (I'll say “line” or tap Line!)</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="12">12 seconds</option></select>
+    <p class="hint">You can always say “line” out loud to get the next few words.</p>
+    <label for="strict">How strict</label>
+    <select id="strict"><option value="exact">Word-perfect</option><option value="normal">Normal: forgive near-misses on long words</option></select>
+    <label class="tog"><input type="checkbox" id="names"> Go easy on names (capitalized words)</label>
+    <label for="alts">Names and hard words</label>
+    <textarea id="alts" style="min-height:90px" placeholder="Siobhan = shivon, chevonne&#10;Mrs. Gibbs = misses gibbs"></textarea>
+    <p class="hint">One per line: the word as written, then what the recognizer might hear instead.</p>
+
+    <h3>Repeating sections</h3>
+    <label for="repeat">When I run a beat or a loop</label>
+    <select id="repeat"><option value="clean">Repeat until every line is clean</option><option value="3">Repeat 3 times</option><option value="on">Keep repeating until I tap Stop</option><option value="off">Play it once</option></select>
+    <label class="tog"><input type="checkbox" id="repScenes"> Repeat whole scenes and acts the same way</label>
+    <p class="hint">To mark a beat or set a loop, tap a line in the script.</p>
+
+    <h3>Cue drill (level 5)</h3>
+    <label for="scope">What to drill</label>
+    <select id="scope"><option value="scene">The section I’m on (scene, beat or loop)</option><option value="all">The whole script</option><option value="weak">Only my weak lines</option></select>
+    <label for="order">Order</label>
+    <select id="order"><option value="in">In script order</option><option value="mix">Shuffled</option></select>
+    <label for="cue">Cue played before each line</label>
+    <select id="cue"><option value="tail">Just the last few words of the cue</option><option value="whole">The whole cue line</option></select>
+    <label class="tog"><input type="checkbox" id="requeue"> Bring back lines I missed until I get them clean</label>
+
+    <h3>Voices</h3>
+    <label for="rate">Speaking speed <span id="rateV"></span></label>
+    <input type="range" id="rate" min="0.7" max="1.4" step="0.05">
+    <label for="myVoice">Voice for my own lines (level 1) and prompts</label>
+    <select id="myVoice"></select>
+    <label for="readDirs">Stage directions</label>
+    <select id="readDirs"><option value="off">Don’t read them</option><option value="short">Read a short version (first sentence)</option><option value="full">Read them in full</option></select>
+
+    <h3>Display</h3>
+    <label for="fs">Text size <span id="fsV"></span></label>
+    <input type="range" id="fs" min="16" max="40" step="1">
+    <label for="theme">Theme</label>
+    <select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select>
+    <label for="lang">Recognition language</label>
+    <select id="lang"><option>en-US</option><option>en-GB</option><option>en-CA</option><option>en-AU</option><option>en-IE</option></select>
+    <p class="note" id="support"></p>
+  </div>
+</section>
+
+<section class="sheet" id="shHelp" aria-label="How the levels work">
+  <header><h2>How the levels work</h2><button data-close>Done</button></header>
+  <div class="body">
+    <p><b>1 Listen.</b> The whole scene is read aloud, your lines included. Good for the first pass, or in the car.</p>
+    <p><b>2 Read.</b> The others' lines are read to you. You read your lines out loud from the full text and it checks you.</p>
+    <p><b>3 Hints.</b> Your lines show only the first letter of each word. Words fill in as you say them.</p>
+    <p><b>4 Off book.</b> Your lines are hidden. Say “line” (or tap Line!) for the next few words.</p>
+    <p><b>5 Cue drill.</b> It jumps from cue to cue: you hear just the cue, then say your line. Lines you miss come back until they're clean. Choose this scene, the whole script, or only your weak lines in Settings.</p>
+    <p>When you finish a scene with 90% of your lines clean, it suggests moving up a level.</p>
+    <h3>Acts, scenes, beats and loops</h3>
+    <p>The menu next to Start lists your loop (if you've set one), each whole act, each scene, and any beats you've marked. Pick one and tap Start.</p>
+    <p><b>Beats:</b> tap the line where a beat starts and choose “New beat starts here”. It runs until the next beat or the end of the scene.</p>
+    <p><b>Loop:</b> tap the first line, choose “Loop from here”, then tap the last line and choose “Loop to here”.</p>
+    <p>Beats and loops repeat until every line is clean. You can change that in Settings.</p>
+    <h3>When you slip</h3>
+    <p>A short tone plays and it says the right words. Then pick up from that word. You can change this in Settings.</p>
+    <h3>Buttons while running</h3>
+    <p><b>Back</b> redoes your line from its cue. <b>Line!</b> gives you the next few words. <b>Skip</b> moves on.</p>
+    <h3>Tips</h3>
+    <p>Earbuds help: the mic won't hear the cue voices, and on the iPhone the voices stay loud. To change who says a line, or to start from a particular line, tap it in the script.</p>
+  </div>
+</section>
+
+<script>
+//CORE>
+// ---------- word normalization and matching (shared with Live Proof) ----------
+const ABBR={mr:'mister',mrs:'missus',ms:'miz',dr:'doctor',st:'saint',jr:'junior',sr:'senior',vs:'versus',ok:'okay',til:'till',till:'till',towards:'toward',gonna:'going to',wanna:'want to',gotta:'got to',em:'them',tis:'it is',twas:'it was',twere:'it were',twill:'it will'};
+const ONES='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const TENS=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+const ORD={1:'first',2:'second',3:'third',4:'fourth',5:'fifth',6:'sixth',7:'seventh',8:'eighth',9:'ninth',10:'tenth',11:'eleventh',12:'twelfth'};
+const FILL=new Set(['um','uh','umm','uhh','erm','er','hmm','mm','ah']);
+function n2w(n){
+  if(n<20)return ONES[n];
+  if(n<100)return TENS[Math.floor(n/10)]+(n%10?' '+ONES[n%10]:'');
+  if(n<1000)return ONES[Math.floor(n/100)]+' hundred'+(n%100?' '+n2w(n%100):'');
+  if(n<1e6)return n2w(Math.floor(n/1000))+' thousand'+(n%1000?' '+n2w(n%1000):'');
+  if(n<1e9)return n2w(Math.floor(n/1e6))+' million'+(n%1e6?' '+n2w(n%1e6):'');
+  return String(n);
+}
+function numWords(s){
+  const n=parseInt(s,10);
+  if(s.length===4&&n>=1100&&n<=2099&&!(n>=2000&&n<2010)){const a=Math.floor(n/100),b=n%100;return n2w(a)+' '+(b===0?'hundred':b<10?'oh '+n2w(b):n2w(b))}
+  return n2w(n);
+}
+function normTok(t){
+  const out=[];
+  for(let part of String(t).split(/[-–—\/]+/)){
+    let s=part.toLowerCase().replace(/[’‘`]/g,"'");
+    const dollar=s.includes('$'),pct=s.includes('%');
+    s=s.replace(/[^a-z0-9']/g,'').replace(/^'+|'+$/g,'');
+    if(!s)continue;
+    let m;
+    if(/^\d+$/.test(s)){out.push(...numWords(s).split(' '));if(dollar)out.push('dollars');if(pct)out.push('percent');continue}
+    if((m=s.match(/^(\d+)(st|nd|rd|th)$/))){const v=+m[1];out.push(...(ORD[v]?[ORD[v]]:numWords(m[1]).split(' ')));continue}
+    s=s.replace(/'/g,'');
+    if(ABBR[s]){out.push(...ABBR[s].split(' '));continue}
+    out.push(s);
+  }
+  return out;
+}
+function lev(a,b){
+  if(a===b)return 0;const m=a.length,n=b.length;if(!m)return n;if(!n)return m;
+  let p=new Array(n+1),c=new Array(n+1);for(let j=0;j<=n;j++)p[j]=j;
+  for(let i=1;i<=m;i++){c[0]=i;for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));[p,c]=[c,p]}
+  return p[n];
+}
+function sim(a,b){return 1-lev(a,b)/Math.max(a.length,b.length)}
+const MAG=new Set(['hundred','thousand','million','billion']);
+function fixA(a,get,set){for(let i=0;i+1<a.length;i++)if(get(a[i])==='a'&&MAG.has(get(a[i+1])))set(a[i],'one',a,i);return a}
+// homophones the recognizer swaps freely; saying one for the other is not a slip
+const HOMO=[['to','too','two'],['there','their','theyre'],['your','youre'],['its','its'],['for','four','fore'],['know','no'],['right','write','rite'],['here','hear'],['whos','whose'],['then','than'],['oh','o','owe'],['ill','aisle','isle'],['wed','weed'],['were','were'],['by','buy','bye'],['one','won'],['our','hour','are'],['new','knew'],['through','threw'],['wait','weight'],['week','weak'],['whole','hole'],['weather','whether'],['wood','would'],['see','sea'],['meet','meat'],['peace','piece'],['ok','okay'],['alright','allright'],['till','until'],['yeah','yes'],['dont','do not']];
+const HOMOMAP=new Map();HOMO.forEach(g=>g.forEach(w=>HOMOMAP.set(w,g[0])));
+function same(h,sw,o){
+  const s=sw.w;
+  if(h===s)return true;
+  if(HOMOMAP.has(h)&&HOMOMAP.get(h)===HOMOMAP.get(s))return true;
+  const a=o.alts&&o.alts.get(s);if(a&&a.has(h))return true;
+  if(o.names&&sw.name&&h[0]===s[0]&&Math.abs(h.length-s.length)<=3&&sim(h,s)>=0.6)return true;
+  if(o.relaxed&&s.length>=6&&h.length>=5&&sim(h,s)>=0.8)return true;
+  return false;
+}
+function parseHeard(text){return fixA(String(text).split(/\s+/).flatMap(normTok).filter(w=>!FILL.has(w)),x=>x,(x,v,a,i)=>{a[i]=v})}
+
+// One speech -> display tokens; text in (parentheses) or [brackets] is direction, not spoken.
+function lineToks(text){
+  const toks=[],E=[];let depth=0,sentStart=true;
+  for(const t of String(text).split(/\s+/).filter(Boolean)){
+    const opens=(t.match(/[(\[]/g)||[]).length,closes=(t.match(/[)\]]/g)||[]).length;
+    const paren=depth>0||/^[(\[]/.test(t);
+    depth=Math.max(0,depth+opens-closes);
+    if(paren){toks.push({t,paren:true,w0:E.length,w1:E.length});continue}
+    const ws=normTok(t),w0=E.length;
+    const cap=/^[“"‘'(]*[A-Z]/.test(t)&&!/^[“"‘'(]*I$/.test(t.replace(/[^A-Za-z“"‘'(]/g,''));
+    ws.forEach((w,i)=>E.push({w,name:cap&&!sentStart&&i===0,tok:toks.length}));
+    toks.push({t,paren:false,w0,w1:E.length});
+    sentStart=/[.!?:]["”’')]*$/.test(t);
+  }
+  fixA(E,x=>x.w,x=>{x.w='one'});
+  return {toks,E};
+}
+// Align what was heard (H) against the start of the line (E). The line must be said from its first
+// word; trailing words not yet reached cost nothing. Returns how far it got (ej) and, for each
+// word up to there, m = said right, s = said wrong, d = left out.
+function alignLine(E,H,o){
+  const m=H.length,n=E.length;
+  if(!m||!n)return {ej:0,st:[],heard:[]};
+  const D=[],B=[];
+  for(let i=0;i<=m;i++){D.push(new Float64Array(n+1));B.push(new Int8Array(n+1))}
+  for(let j=0;j<=n;j++){D[0][j]=j;B[0][j]=3}
+  for(let i=1;i<=m;i++){
+    D[i][0]=i;B[i][0]=2;
+    for(let j=1;j<=n;j++){
+      const sw=E[j-1];
+      let best=D[i-1][j-1]+(same(H[i-1],sw,o)?0:1),b=1,v;
+      if((v=D[i-1][j]+1)<best){best=v;b=2}
+      if((v=D[i][j-1]+1)<best){best=v;b=3}
+      if(i>=2&&(v=D[i-2][j-1])<best&&same(H[i-2]+H[i-1],sw,{alts:o.alts})){best=v;b=4}
+      if(j>=2&&(v=D[i-1][j-2])<best&&H[i-1]===E[j-2].w+sw.w){best=v;b=5}
+      D[i][j]=best;B[i][j]=b;
+    }
+  }
+  let ej=0,bv=Infinity;
+  for(let j=0;j<=n;j++)if(D[m][j]<=bv+1e-9){bv=D[m][j];ej=j}
+  const st=new Array(ej).fill('d'),heard=new Array(ej).fill('');
+  let i=m,j=ej;
+  while(i>0||j>0){
+    const b=i===0?3:j===0?2:B[i][j];
+    if(b===1){st[j-1]=same(H[i-1],E[j-1],o)?'m':'s';heard[j-1]=H[i-1];i--;j--}
+    else if(b===2){i--}
+    else if(b===3){st[j-1]='d';j--}
+    else if(b===4){st[j-1]='m';i-=2;j--}
+    else{st[j-1]='m';st[j-2]='m';i--;j-=2}
+  }
+  return {ej,st,heard};
+}
+// earliest word that's wrong or left out AND that the speaker has clearly gone past (2 right words after it)
+function confirmedSlip(st,skip){
+  let after=0;const ok=[];
+  for(let k=st.length-1;k>=0;k--){ok[k]=after;if(st[k]==='m')after++}
+  for(let k=0;k<st.length;k++)if(st[k]!=='m'&&!(skip&&skip(k))&&ok[k]>=2)return k;
+  return -1;
+}
+
+// ---------- reading a script: lines of text -> speeches, directions and scene headings ----------
+const NUMW='([0-9]+[A-Z]?|[IVXLC]+|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE|THIRTEEN|FOURTEEN|FIFTEEN|SIXTEEN|SEVENTEEN|EIGHTEEN|NINETEEN|TWENTY)';
+const ACTRE=new RegExp('^(ACT|SCENE)\\s+'+NUMW+'\\b(.*)$','i');
+const SLUG=/^(\d+[A-Z]?\s+)?(INT|EXT|INT\.?\s*\/\s*EXT|I\/E)[.\s]/;
+function isHead(t){
+  if(t.length>80)return false;
+  const m=t.match(ACTRE);
+  if(m)return m[3].length<=50&&!/[?!]/.test(m[3])&&!/^\s*(of|in|and|was|is|to)\b/i.test(m[3]);
+  if(SLUG.test(t))return true;
+  return /^(PROLOGUE|EPILOGUE)\.?$/i.test(t);
+}
+function isTrans(t){return t===t.toUpperCase()&&/^(CUT TO|FADE (IN|OUT|TO BLACK)|DISSOLVE TO|SMASH CUT TO|MATCH CUT TO|BLACKOUT|CURTAIN|END OF (ACT|SCENE|PLAY)|THE END|INTERMISSION|LIGHTS? (UP|DOWN|OUT|FADE|RISE))\b.*$/.test(t)&&t.length<60}
+const NOTNAME=new Set(['NO','YES','OK','OKAY','OH','AH','WHAT','STOP','HEY','THE','THE END','END','CURTAIN','BLACKOUT','INTERMISSION','CONTINUED','MORE','CUT TO','FADE IN','FADE OUT','LATER','CONTINUOUS','BACK TO SCENE','LIGHTS UP','LIGHTS DOWN','SILENCE','PAUSE','BEAT','DARKNESS','TITLE','SUPER','INSERT','MONTAGE','FLASHBACK','SETTING','TIME','PLACE','CHARACTERS','CAST','CAST OF CHARACTERS','DRAMATIS PERSONAE','PROLOGUE','EPILOGUE','NOTE','NOTES','SCENE','ACT','HELLO','HI','WHY','HOW','WHO','WHERE','WHEN','GOOD','WELL','NOW','HELP','PLEASE','THANK YOU','SORRY','GO','COME','WAIT','LOOK','LISTEN','RUN','NEVER','ALWAYS','REALLY','WOW','HUH','HMM','UH','UM','MM','OOH','AAH','EH']);
+function cleanName(s){return s.replace(/\([^)]*\)?/g,' ').replace(/[\s:.]+$/,'').replace(/\s+/g,' ').trim()}
+function isCap(s){
+  if(s.length<2||s.length>32)return false;
+  if(!/^[A-Z0-9#][A-Z0-9 .'’#&\-]*$/.test(s))return false;
+  if(!/[A-Z].*[A-Z]/.test(s))return false;
+  if(s.split(' ').length>4)return false;
+  return !NOTNAME.has(s.replace(/[.']/g,'').trim());
+}
+function aloneName(t){
+  if(t.length>48||/[!?,;]/.test(t.replace(/\([^)]*\)/g,'')))return null;
+  if(/^[(\[]/.test(t))return null;
+  const n=cleanName(t);return isCap(n)?n:null;
+}
+function inlineCands(t){
+  const out=[],re=/\s*[:.]\s+|\t+|\s{2,}/g;let m;
+  while((m=re.exec(t))){
+    if(m.index>44)break;
+    const pre=t.slice(0,m.index),rest=t.slice(m.index+m[0].length);
+    if(!rest.trim())continue;
+    const colon=m[0].includes(':'),n=cleanName(pre);
+    if(isCap(n))out.push({name:n,rest});
+    else if(colon&&/^[A-Z][a-z]+(?: [A-Z][a-z]+)?$/.test(n))out.push({name:n.toUpperCase(),rest,title:true});
+  }
+  return out.reverse();
+}
+function joinText(a,b){
+  if(!a)return b;
+  if(/[A-Za-z]-$/.test(a)&&/^[a-z]/.test(b))return a.slice(0,-1)+b;
+  return a+' '+b;
+}
+// lines: [{t, x, tol, brk}] ; t==='' is a blank line, brk marks the first line after a page turn
+function parseScript(lines){
+  const cnt={},bump=n=>cnt[n]=(cnt[n]||0)+1;
+  for(const l of lines){if(!l.t)continue;const a=aloneName(l.t);if(a)bump(a);else for(const c of inlineCands(l.t))bump(c.name)}
+  // a name seen once still counts when the script is clearly in "NAME. speech" form
+  // (one-line parts: messengers, the Stage Manager) and the speech starts like a sentence
+  let inlineN=0;for(const l of lines)if(l.t&&inlineCands(l.t).some(c=>cnt[c.name]>=2&&!c.title))inlineN++;
+  const ok=c=>cnt[c.name]>=(c.title?3:2)||(!c.title&&inlineN>=4&&/^[A-Z“"‘'(\[]/.test(c.rest.trim())&&c.name.replace(/[^A-Z]/g,'').length>=3);
+  const items=[];let cur=null,dialX=null,inParen=false;
+  const close=()=>{cur=null;dialX=null;inParen=false};
+  const push=(kind,who,text)=>{const it={id:items.length+1,kind,who,text};items.push(it);return it};
+  const t2=s=>{const r=s.trim();if(!r)return;cur.text=joinText(cur.text,r);if(/^[(\[]/.test(r)&&!/[)\]]/.test(r))inParen=true};
+  const emptySpeech=()=>cur&&cur.kind==='line'&&!cur.text.replace(/\([^)]*\)/g,'').trim();
+  for(const l of lines){
+    const t=(l.t||'').trim();
+    if(!t){if(!inParen)close();continue}
+    if(/^\(?(MORE|CONTINUED|CONT'?D|CONT’D)\)?:?$/i.test(t))continue;
+    if(inParen&&cur){cur.text=joinText(cur.text,t);if(/[)\]]/.test(t)){inParen=false;if(cur.kind==='dir')close()}continue}
+    if(isHead(t)){close();push('head','',t);continue}
+    if(isTrans(t)){close();push('dir','',t);continue}
+    const a=aloneName(t);
+    if(a&&cnt[a]>=2&&!emptySpeech()){
+      if(cur&&cur.kind==='line'&&cur.who===a&&l.brk)continue;        // NAME (CONT'D) after a page turn
+      close();cur=push('line',a,'');continue;
+    }
+    const cs=emptySpeech()?[]:inlineCands(t),ic=cs.find(c=>cnt[c.name]>=(c.title?3:2))||cs.find(ok);
+    if(ic){close();cur=push('line',ic.name,'');dialX=l.x||0;t2(ic.rest);continue}
+    if(/^[(\[]/.test(t)){
+      const ownDir=cur&&cur.kind==='line'&&!emptySpeech()&&/^[(\[][A-Z]/.test(t)&&t.length>25;   // "(MARY crosses to the stove.)" after a speech
+      if(ownDir)close();
+      if(cur&&cur.kind==='line'){cur.text=joinText(cur.text,t);if(!/[)\]]/.test(t))inParen=true;continue}
+      if(!(cur&&cur.kind==='dir'))cur=push('dir','',t);else cur.text=joinText(cur.text,t);
+      if(!/[)\]]/.test(t))inParen=true;else close();
+      continue;
+    }
+    if(cur&&cur.kind==='line'){
+      if(dialX===null)dialX=l.x||0;
+      else if((l.x||0)<dialX-(l.tol||2)){close();cur=push('dir','',t);continue}
+      cur.text=joinText(cur.text,t);continue;
+    }
+    if(cur&&cur.kind==='dir'){cur.text=joinText(cur.text,t);continue}
+    cur=push('dir','',t);
+  }
+  // drop empty speeches, renumber
+  const out=items.filter(it=>it.kind!=='line'||lineToks(it.text).E.length>0||it.text.trim());
+  out.forEach((it,i)=>it.id=i+1);
+  return out;
+}
+function textToLines(text){
+  return String(text).replace(/\r/g,'').split('\n').map(s=>{
+    const lead=(s.match(/^[ \t]*/)[0]).replace(/\t/g,'    ').length;
+    return {t:s.replace(/[  ]+/g,' ').trim(),x:lead,tol:3};
+  });
+}
+// scenes: each heading starts one; ACT x straight after SCENE y (or the other way) is one scene
+function buildScenes(items){
+  const sc=[];let cur=null;
+  items.forEach((it,i)=>{
+    if(it.kind==='head'){
+      if(cur&&cur.lines===0&&cur.head&&i===cur.last+1){cur.title+=' · '+it.text;cur.last=i;it.sc=sc.length-1;return}
+      cur={title:it.text,from:i,lines:0,head:true,last:i};sc.push(cur);it.sc=sc.length-1;return;
+    }
+    if(!cur){cur={title:'Opening',from:i,lines:0,last:i};sc.push(cur)}
+    if(it.kind==='line')cur.lines++;
+    it.sc=sc.length-1;
+  });
+  sc.forEach((s,i)=>s.to=i+1<sc.length?sc[i+1].from:items.length);
+  const real=sc.filter(s=>s.lines>0);
+  if(real.length===1&&real[0].title==='Opening')real[0].title='Whole script';
+  return sc;
+}
+//<CORE
+</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('ob.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ob.'+k,JSON.stringify(v))}catch(e){toast('This device is out of storage space for scripts. Remove an old script in Scripts.')}},del(k){try{localStorage.removeItem('ob.'+k)}catch(e){}}};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const S=Object.assign({fs:22,theme:'dark',lang:'en-US',strict:'normal',names:true,alts:'',rate:1,readDirs:'off',repeat:'clean',repScenes:false,cue:'tail',slip:'both',quiet:5,scope:'scene',order:'in',requeue:true,myVoice:'',lvl:2},store.get('settings',{}));
+let opts={};
+let doc=null;          // {sid,title,items,mine:[],voices:{}}
+let scenes=[],si=0,selId=null,stats={};
+let run=null,curId=null,doneRes={},active=null;
+const ITEMS=()=>doc?doc.items:[];
+const byId=id=>ITEMS().find(it=>it.id===id);
+const isMine=it=>it&&it.kind==='line'&&doc.mine.includes(it.who);
+
+// ---------- recordings (IndexedDB) ----------
+let dbp=null;
+function db(){if(!dbp)dbp=new Promise((ok,no)=>{const r=indexedDB.open('offbook',1);r.onupgradeneeded=()=>r.result.createObjectStore('rec');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});return dbp}
+async function recGet(k){const d=await db();return new Promise(ok=>{const q=d.transaction('rec').objectStore('rec').get(k);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})}
+async function recPut(k,v){const d=await db();return new Promise(ok=>{const t=d.transaction('rec','readwrite');t.objectStore('rec').put(v,k);t.oncomplete=ok;t.onerror=ok})}
+async function recDel(k){const d=await db();return new Promise(ok=>{const t=d.transaction('rec','readwrite');t.objectStore('rec').delete(k);t.oncomplete=ok;t.onerror=ok})}
+async function recKeys(){const d=await db();return new Promise(ok=>{const q=d.transaction('rec').objectStore('rec').getAllKeys();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])})}
+let haveRec=new Set();
+async function refreshRecs(){haveRec=new Set((await recKeys()).filter(k=>doc&&k.startsWith(doc.sid+':')).map(k=>+k.split(':')[1]))}
+const rkey=id=>doc.sid+':'+id;
+
+// ---------- settings ----------
+function applySettings(){
+  const r=document.documentElement;r.dataset.theme=S.theme;r.style.setProperty('--fs',S.fs+'px');
+  document.querySelector('meta[name=theme-color]').content=S.theme==='dark'?'#121314':'#faf7f1';
+  $('fsV').textContent=S.fs+' px';$('rateV').textContent=(+S.rate).toFixed(2)+'×';
+  const alts=new Map();
+  for(const line of S.alts.split('\n')){
+    const [a,b]=line.split('=');if(!a||!b)continue;
+    const key=normTok(a.trim()).join('');if(!key)continue;
+    const set=alts.get(key)||new Set();
+    for(const v of b.split(','))set.add(normTok(v.trim()).join(''));
+    alts.set(key,set);
+    // also each word of a multi-word name on its own
+    const aw=a.trim().split(/\s+/).flatMap(normTok);if(aw.length>1)aw.forEach(w=>{if(!alts.has(w))alts.set(w,new Set())});
+  }
+  opts={alts,names:S.names,relaxed:S.strict!=='exact'};
+  store.set('settings',S);
+}
+function bindSettings(){
+  if(S.readDirs===true)S.readDirs='full';if(S.readDirs===false)S.readDirs='off';
+  for(const id of ['fs','theme','lang','strict','alts','rate','cue','slip','quiet','scope','order','myVoice','readDirs','repeat']){
+    const el=$(id);el.value=S[id];
+    el.addEventListener('input',()=>{S[id]=el.type==='range'||id==='quiet'?+el.value:el.value;applySettings();if(id==='fs'&&doc)render()});
+  }
+  for(const id of ['names','requeue','repScenes']){const el=$(id);el.checked=!!S[id];el.addEventListener('change',()=>{S[id]=el.checked;applySettings()})}
+}
+
+// ---------- voices ----------
+const NOVELTY=/^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Junior|Ralph|Fred|Kathy|Grandma|Grandpa|Rocko|Shelley|Flo|Eddy|Reed|Sandy|Deranged|Hysterical|Pipe Organ)\b/i;
+let VOICES=[];
+function loadVoices(){
+  if(!window.speechSynthesis)return;
+  const all=speechSynthesis.getVoices();
+  VOICES=all.filter(v=>/^en[-_]/i.test(v.lang)&&!NOVELTY.test(v.name));
+  VOICES.sort((a,b)=>(b.localService-a.localService)||(/enhanced|premium/i.test(b.name)-/enhanced|premium/i.test(a.name))||a.name.localeCompare(b.name));
+  const opt=VOICES.map(v=>`<option value="${esc(v.voiceURI)}">${esc(v.name)} (${esc(v.lang.replace('_','-'))})</option>`).join('');
+  $('myVoice').innerHTML='<option value="">Default</option>'+opt;$('myVoice').value=S.myVoice;
+  if($('shCast').classList.contains('open'))renderCast();
+}
+if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
+function voiceFor(who){
+  const v=doc&&doc.voices[who];
+  if(v&&v.uri){const f=VOICES.find(x=>x.voiceURI===v.uri);if(f)return {voice:f,pitch:v.pitch||1}}
+  // default: give each character a different voice and pitch
+  const others=Object.keys(charCounts()).filter(n=>!doc.mine.includes(n)).sort();
+  const i=Math.max(0,others.indexOf(who));
+  return {voice:VOICES.length?VOICES[i%VOICES.length]:null,pitch:[1,0.9,1.12,0.82,1.2][Math.floor(i/Math.max(1,VOICES.length))%5]};
+}
+function myVoice(){const f=VOICES.find(x=>x.voiceURI===S.myVoice);return {voice:f||null,pitch:1}}
+
+// ---------- sound out: speech, recordings, tones ----------
+let actx=null,curAudio=null;
+function unlockAudio(){
+  try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
+  try{if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}
+}
+function tone(kind){
+  return new Promise(ok=>{
+    try{
+      if(!actx)return ok();
+      const t0=actx.currentTime+0.02,notes=kind==='slip'?[[620,0],[440,0.15]]:[[880,0]];
+      notes.forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t0+d);g.gain.exponentialRampToValueAtTime(0.35,t0+d+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+d+0.13);o.connect(g).connect(actx.destination);o.start(t0+d);o.stop(t0+d+0.15)});
+      setTimeout(ok,kind==='slip'?380:200);
+    }catch(e){ok()}
+  });
+}
+function spokenText(text){return String(text).replace(/\([^)]*\)|\[[^\]]*\]/g,' ').replace(/\s+/g,' ').trim()}
+function speak(text,v,R){
+  return new Promise(ok=>{
+    text=spokenText(text);
+    if(!text||!window.speechSynthesis)return ok();
+    const u=new SpeechSynthesisUtterance(text);
+    if(v&&v.voice){u.voice=v.voice;u.lang=v.voice.lang}
+    u.pitch=v&&v.pitch||1;u.rate=+S.rate;
+    let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(tm);ok()};
+    const tm=setTimeout(fin,2500+text.split(/\s+/).length*600/ +S.rate);   // iOS sometimes never fires onend
+    u.onend=fin;u.onerror=fin;
+    if(R)R.cancels.push(()=>{try{speechSynthesis.cancel()}catch(e){}fin()});
+    speechSynthesis.cancel();speechSynthesis.speak(u);
+  });
+}
+function playBlob(blob,R){
+  return new Promise(ok=>{
+    const a=new Audio(URL.createObjectURL(blob));curAudio=a;
+    let done=false;const fin=()=>{if(done)return;done=true;try{a.pause()}catch(e){}URL.revokeObjectURL(a.src);ok()};
+    a.onended=fin;a.onerror=fin;
+    if(R)R.cancels.push(fin);
+    a.play().catch(fin);
+  });
+}
+async function playItem(it,R,tail){
+  setState(it.kind==='dir'?'Direction':(it.who||'').toUpperCase(),'talk');
+  if(it.kind==='line'&&haveRec.has(it.id)){const b=await recGet(rkey(it.id));if(b)return playBlob(b,R)}
+  let text=spokenText(it.text);
+  if(it.kind==='dir'&&S.readDirs==='short')text=shortDir(text);
+  if(tail){const ws=text.split(/\s+/);if(ws.length>10){let k=ws.length-8;for(let j=ws.length-2;j>=Math.max(0,ws.length-14);j--)if(/[.?!,;:—–]$/.test(ws[j])){k=j+1;break}text='… '+ws.slice(Math.min(k,ws.length-3)).join(' ')}}
+  const v=it.kind==='dir'?myVoice():isMine(it)?myVoice():voiceFor(it.who);
+  return speak(text,v,R);
+}
+function shortDir(t){const m=t.match(/^.*?[.!?](?=\s|$)/);let s=(m?m[0]:t).trim();const w=s.split(/\s+/);if(w.length>18)s=w.slice(0,16).join(' ')+'…';return s}
+function stopSound(){try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}try{curAudio&&curAudio.pause()}catch(e){}}
+const wait=(ms,R)=>new Promise(ok=>{const t=setTimeout(ok,ms);if(R)R.cancels.push(()=>{clearTimeout(t);ok()})});
+
+// ---------- script library ----------
+function lib(){return store.get('lib',[])}
+function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return (h>>>0).toString(36)}
+function saveDoc(){if(doc)store.set('s.'+doc.sid,doc)}
+function saveStats(){if(doc)store.set('st.'+doc.sid,stats)}
+function addScript(title,lines,rawText){
+  const items=parseScript(lines);
+  if(!items.some(i=>i.kind==='line')){toast('I couldn’t find any character names in that text. Speeches need to start with the name in capitals, like “EMILY. Mama, am I good looking?”');return false}
+  const sid=hash(title+'|'+rawText.length+'|'+rawText.slice(0,2000));
+  doc={sid,title:title||'Untitled',items,mine:[],voices:{}};
+  const old=store.get('s.'+sid,null);if(old){doc.mine=old.mine||[];doc.voices=old.voices||{}}
+  saveDoc();
+  const L=lib().filter(x=>x.sid!==sid);L.unshift({sid,title:doc.title});store.set('lib',L);store.set('cur',sid);
+  openDoc(sid);
+  return true;
+}
+async function openDoc(sid){
+  const d=store.get('s.'+sid,null);if(!d)return;
+  doc=d;store.set('cur',sid);stats=store.get('st.'+sid,{});
+  const pos=store.get('pos.'+sid,{si:0});
+  si=pos.si||0;rebuild();
+  await refreshRecs();render();renderLib();
+  if(!doc.mine.length)setTimeout(()=>{openSheet('shCast');toast('Tick the part you play to get started.')},350);
+}
+function renderLib(){
+  const L=lib();$('lib').innerHTML=L.length?L.map(x=>`<option value="${x.sid}">${esc(x.title)}</option>`).join(''):'<option value="">No scripts yet</option>';
+  if(doc)$('lib').value=doc.sid;
+}
+function charCounts(){const c={};for(const it of ITEMS())if(it.kind==='line')c[it.who]=(c[it.who]||0)+1;return c}
+// Sections you can pick and run: your loop, whole acts, scenes, and the beats you've marked.
+let sections=[];
+const idxOf=id=>ITEMS().findIndex(x=>x.id===id);
+function firstWords(it,n){return spokenText(it.text).split(/\s+/).slice(0,n||4).join(' ')}
+function loopRange(){
+  if(!doc.loop)return null;
+  let a=idxOf(doc.loop.from),b=doc.loop.to!=null?idxOf(doc.loop.to):-1;
+  if(a<0){doc.loop=null;return null}
+  if(b<0){const sc=scenes.find(s=>a>=s.from&&a<s.to);b=(sc?sc.to:ITEMS().length)-1}
+  if(b<a)[a,b]=[b,a];
+  return [a,b+1];
+}
+function rebuild(){
+  scenes=buildScenes(doc.items);
+  const items=ITEMS(),out=[];
+  doc.beats=doc.beats||{};
+  for(const id in doc.beats)if(idxOf(+id)<0)delete doc.beats[id];
+  const lr=loopRange();
+  if(lr){const a=items[lr[0]],b=items[lr[1]-1];out.push({kind:'loop',title:`⟲ Loop: “${firstWords(a)}…” to “${firstWords(b)}…”`,from:lr[0],to:lr[1]})}
+  const acts=[];items.forEach((x,i)=>{if(x.kind==='head'&&/^ACT\b/i.test(x.text))acts.push({from:i,title:x.text.split(/\s*·\s*/)[0]})});
+  acts.forEach((a,k)=>a.to=k+1<acts.length?acts[k+1].from:items.length);
+  const beatIdx=Object.keys(doc.beats).map(Number).map(id=>idxOf(id)).sort((a,b)=>a-b);
+  scenes.forEach(sc=>{
+    const act=acts.find(a=>a.from>=sc.from&&a.from<sc.to||a.from===sc.from);
+    if(act){const inAct=scenes.filter(x=>x.from>=act.from&&x.from<act.to&&(x.lines>0));if(inAct.length>1)out.push({kind:'act',title:act.title+' (whole act)',from:act.from,to:act.to})}
+    if(!sc.lines&&!beatIdx.some(b=>b>=sc.from&&b<sc.to))return;
+    out.push({kind:'scene',title:sc.title,from:sc.from,to:sc.to});
+    const bs=beatIdx.filter(b=>b>=sc.from&&b<sc.to);
+    bs.forEach((b,k)=>out.push({kind:'beat',title:doc.beats[items[b].id],from:b,to:k+1<bs.length?bs[k+1]:sc.to}));
+  });
+  sections=out.length?out:[{kind:'scene',title:'Whole script',from:0,to:items.length}];
+  si=Math.min(si,sections.length-1);
+  fillScenes();
+}
+function fillScenes(){
+  const pad={loop:'',act:'',scene:'\u00a0\u00a0',beat:'\u00a0\u00a0\u00a0\u00a0· '};
+  $('scene').innerHTML=sections.map((s,i)=>{const n=ITEMS().slice(s.from,s.to).filter(isMine).length;return `<option value="${i}">${pad[s.kind]}${esc(s.title)}${doc.mine.length&&s.kind!=='loop'?` (${n})`:''}</option>`}).join('');
+  $('scene').value=si;
+}
+function sceneOf(id){
+  const i=idxOf(id),cur=sections[si];
+  if(cur&&i>=cur.from&&i<cur.to)return si;
+  const k=sections.findIndex(s=>s.kind==='scene'&&i>=s.from&&i<s.to);
+  return k>=0?k:sections.findIndex(s=>i>=s.from&&i<s.to);
+}
+
+// ---------- drawing the script ----------
+function lvl(){return +S.lvl}
+function lineHTML(it,A){
+  const {toks}=lineToks(it.text);const mine=isMine(it),L=lvl();
+  const done=doneRes[it.id];
+  return toks.map(tk=>{
+    if(tk.paren)return `<span class="pn">${esc(tk.t)}</span>`;
+    if(!mine)return esc(tk.t);
+    let cls='w',txt=esc(tk.t);
+    let rv=!!done||L<=2,sl=false,pr=false,nx=false;
+    if(A&&A.it.id===it.id){
+      rv=L<=2;
+      for(let k=tk.w0;k<tk.w1;k++){if(A.slipped.has(k))sl=true;if(A.prompted.has(k))pr=true}
+      let all=tk.w1>tk.w0;for(let k=tk.w0;k<tk.w1;k++)if(!A.revealed.has(k))all=false;
+      if(all||pr)rv=true;
+      if(A.next>=tk.w0&&A.next<tk.w1)nx=true;
+      if(rv&&all)cls+=' rv';
+    }
+    if(!rv){if(L===3){cls+=' hint';txt=esc(tk.t.replace(/([A-Za-z0-9])[A-Za-z0-9'’\-]*/,'$1'))}else if(L>=4)cls+=' hid'}
+    if(sl)cls+=' sl';else if(pr)cls+=' pr';
+    if(nx)cls+=' nx';
+    return `<span class="${cls}">${txt}</span>`;
+  }).join(' ');
+}
+function marks(it){
+  let m='';
+  if(doc.loop&&doc.loop.from===it.id)m+='<span class="mk loop">⟲ Loop starts</span>';
+  if(doc.beats&&doc.beats[it.id])m+=`<span class="mk beat">Beat: ${esc(doc.beats[it.id])}</span>`;
+  return m;
+}
+function endMark(it){
+  if(!doc.loop)return '';const lr=loopRange();
+  return lr&&ITEMS()[lr[1]-1]===it?'<span class="mk loop end">⟲ Loop ends</span>':'';
+}
+function itemHTML(it,A){
+  return itemHTML0(it,A).replace(/^(<div[^>]*>)/,'$1'+marks(it)).replace(/<\/div>$/,endMark(it)+'</div>');
+}
+function itemHTML0(it,A){
+  if(it.kind==='head')return `<div class="it head" data-id="${it.id}">${esc(it.text)}</div>`;
+  if(it.kind==='dir')return `<div class="it dir" data-id="${it.id}">${esc(it.text)}</div>`;
+  const mine=isMine(it),r=doneRes[it.id];
+  const res=r?(r.clean?'<span class="res clean">clean</span>':`<span class="res slip">${r.slips?r.slips+' slip'+(r.slips>1?'s':''):''}${r.slips&&r.prompts?', ':''}${r.prompts?r.prompts+' prompt'+(r.prompts>1?'s':''):''}${r.skipped&&!r.slips&&!r.prompts?'skipped':''}</span>`):'';
+  return `<div class="it line${mine?' mine lv'+lvl():''}${curId===it.id?' cur':''}" data-id="${it.id}"><span class="who">${esc(it.who)}${haveRec.has(it.id)?'<span class="rec-dot" title="Recorded"></span>':''}</span><span class="tx">${lineHTML(it,active)}</span>${res}</div>`;
+}
+function render(){
+  if(!doc){emptyState();return}
+  const s=sections[si];if(!s){$('script').innerHTML='';return}
+  $('script').innerHTML=ITEMS().slice(s.from,s.to).map(it=>itemHTML(it,active)).join('');
+  store.set('pos.'+doc.sid,{si});
+}
+function repaint(id){
+  const el=document.querySelector(`.it[data-id="${id}"]`),it=byId(id);
+  if(!el||!it)return;
+  const t=document.createElement('div');t.innerHTML=itemHTML(it,active);el.replaceWith(t.firstChild);
+}
+function setCur(id){
+  const prev=curId;curId=id;
+  const sc=sceneOf(id);
+  if(sc>=0&&sc!==si){si=sc;$('scene').value=si;render()}
+  else{if(prev)repaint(prev);repaint(id)}
+  const el=document.querySelector(`.it[data-id="${id}"]`);
+  if(el){const v=$('view'),r=el.getBoundingClientRect(),target=v.scrollTop+r.top-v.clientHeight*0.28;v.scrollTo({top:target,behavior:'smooth'})}
+}
+function emptyState(){
+  $('script').innerHTML=`<div class="empty"><h1>Run your lines. It listens, cues you, and catches slips.</h1>
+  <ol><li>Load a script: a PDF, photos of paper pages, or pasted text.</li><li>Tick the part you play.</li><li>Pick a level and tap Start. Work up from 1 Listen to 5 Cue drill.</li></ol>
+  <div class="row"><button class="go" id="e1">Load a script</button><button id="e2">Try a sample scene</button></div></div>`;
+  $('e1').onclick=()=>openSheet('shScript');
+  $('e2').onclick=()=>{addScript('Sample: Our Town (Act III)',textToLines(SAMPLE),SAMPLE)};
+}
+
+// ---------- listening ----------
+function setState(t,mode){$('state').textContent=t;const d=$('dot');d.className='dot'+(mode?' '+mode:'')}
+function heard(t){$('heard').textContent=t?t.split(/\s+/).slice(-8).join(' '):''}
+
+// Listen to one of your lines. Resolves {clean,slips,prompts,skipped} or {back:true}.
+function listenLine(it,R){
+  return new Promise(resolve=>{
+    const {E}=lineToks(it.text);
+    if(!E.length){resolve({clean:true,slips:0,prompts:0});return}
+    const A={it,E,p:0,bank:[],sess:'',lastRes:'',revealed:new Set(),slipped:new Set(),prompted:new Set(),slips:0,prompts:0,last:Date.now(),busy:false,next:0,ej:0,rec:null,settle:null,over:false};
+    active=A;repaint(it.id);
+    const finish=res=>{
+      if(A.over)return;A.over=true;clearInterval(qt);clearTimeout(A.settle);recOff(A);
+      active=null;resolve(res);
+    };
+    R.cancels.push(()=>finish({stopped:true}));
+    R.ctl={back:()=>finish({back:true}),skip:()=>finish({clean:false,slips:A.slips,prompts:A.prompts,skipped:true}),line:()=>giveLine(A.p+A.ej,'line')};
+    const evaluate=()=>{
+      if(A.over||A.busy)return;
+      const H=A.bank.concat(parseHeard(A.sess));
+      heard(A.sess||A.bank.join(' '));
+      // saying "line" asks for a prompt
+      if(/^(line|line please|prompt|line line)$/i.test(A.lastRes.trim())&&!/^lin/.test((A.E[A.p+A.ej]||{}).w||'')){A.lastRes='';giveLine(A.p+A.ej,'line');return}
+      const Er=A.E.slice(A.p),r=alignLine(Er,H,opts);
+      A.ej=r.ej;
+      for(let k=0;k<r.ej;k++)if(r.st[k]==='m')A.revealed.add(A.p+k);
+      A.next=A.p+r.ej;
+      const k=confirmedSlip(r.st,k=>A.slipped.has(A.p+k));
+      repaint(it.id);
+      if(k>=0){slip(A.p+k);return}
+      clearTimeout(A.settle);
+      if(r.ej===Er.length&&Er.length){
+        const lastOk=r.st[r.ej-1]==='m'||A.slipped.has(A.p+r.ej-1);
+        if(lastOk){done();return}
+        // last word not right yet: give the recognizer a moment to settle
+        A.settle=setTimeout(()=>{if(A.over||A.busy)return;const kk=r.st.findIndex((s,i)=>s!=='m'&&!A.slipped.has(A.p+i));slip(A.p+(kk<0?r.ej-1:kk))},1400);
+      }
+    };
+    const done=()=>{
+      for(let k=0;k<A.E.length;k++)A.revealed.add(k);
+      finish({clean:A.slips===0&&A.prompts===0,slips:A.slips,prompts:A.prompts});
+    };
+    // a slip at word k: mark it, and (unless set to just mark) stop, tone, say the right words, pick up from k
+    const slip=async k=>{
+      A.slipped.add(k);A.slips++;
+      if(S.slip==='mark'){repaint(it.id);evaluate();return}
+      A.busy=true;recOff(A);repaint(it.id);
+      if(S.slip==='both'||S.slip==='tone')await tone('slip');
+      if(S.slip==='both'||S.slip==='say')await sayFrom(k);
+      resume(k);
+    };
+    const giveLine=async(k,why)=>{
+      if(A.over||A.busy)return;
+      if(k>=A.E.length)k=A.p;
+      A.busy=true;A.prompts++;recOff(A);
+      await sayFrom(k);
+      resume(k);
+    };
+    const sayFrom=async k=>{
+      const {toks}=lineToks(it.text);
+      const t0=A.E[k].tok;let t1=t0,count=0;
+      while(t1<toks.length){if(!toks[t1].paren){count++;for(let j=toks[t1].w0;j<toks[t1].w1;j++)A.prompted.add(j)}if(count>=2&&(count>=4||/[.?!,;:—–]$/.test(toks[t1].t)))break;t1++}
+      repaint(it.id);
+      setState('Prompt','talk');
+      await speak(toks.slice(t0,t1+1).map(x=>x.t).join(' '),myVoice(),R);
+    };
+    const resume=k=>{
+      if(A.over)return;
+      A.p=k;A.bank=[];A.sess='';A.lastRes='';A.ej=0;A.next=k;A.busy=false;A.last=Date.now();
+      repaint(it.id);recOn(A,evaluate);
+    };
+    const qt=setInterval(()=>{if(A.over||A.busy||!S.quiet||lvl()<3)return;if(Date.now()-A.last>S.quiet*1000)giveLine(A.p+A.ej,'quiet')},300);
+    recOn(A,evaluate);
+  });
+}
+function recOn(A,onUpdate){
+  if(A.over)return;
+  setState('Your line','live');
+  const rec=new SR();A.rec=rec;
+  rec.lang=S.lang;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+  rec.onresult=e=>{
+    if(A.rec!==rec)return;
+    let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';
+    A.sess=t.trim();A.lastRes=e.results[e.results.length-1][0].transcript;A.last=Date.now();onUpdate();
+  };
+  rec.onerror=e=>{
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){A.blocked=true;showMicHelp()}
+    else if(e.error==='network')setState('No connection');
+  };
+  rec.onend=()=>{
+    if(A.rec!==rec)return;
+    A.bank=A.bank.concat(parseHeard(A.sess));A.sess='';A.rec=null;
+    if(!A.over&&!A.busy&&!A.blocked)setTimeout(()=>{if(!A.over&&!A.busy&&!A.rec)recOn(A,onUpdate)},150);
+  };
+  try{rec.start()}catch(x){}
+}
+function recOff(A){const r=A.rec;A.rec=null;if(r){try{r.abort()}catch(x){}}}
+function showMicHelp(){
+  stop();
+  toast('Safari wasn’t allowed to use the microphone or speech recognition. On the iPhone: Settings › Apps › Safari › Microphone → Allow. Also make sure Siri (or Dictation) is turned on in Settings. Then reload this page.');
+}
+
+// ---------- running a scene (levels 1 to 4) and the cue drill (level 5) ----------
+function scopeIdx(){const s=sections[si];return [s.from,s.to]}
+async function start(){
+  unlockAudio();
+  if(!doc){openSheet('shScript');return}
+  if(lvl()>=2&&!doc.mine.length){openSheet('shCast');toast('First tick the part you play.');return}
+  if(lvl()>=2&&!SR){toast('This browser can’t do speech recognition. Open the page in Safari on the iPhone or iPad.');return}
+  const R={cancels:[],stopped:false,ctl:null};run=R;doneRes={};ui();render();
+  try{
+    if(lvl()===5)await drill(R);else await runScene(R);
+  }finally{
+    if(run===R){run=null;ui();curId=null;render()}
+  }
+}
+function stop(){
+  const R=run;if(!R)return;R.stopped=true;run=null;
+  const c=R.cancels.splice(0);c.forEach(f=>{try{f()}catch(e){}});
+  stopSound();active=null;ui();setState('Stopped');
+}
+function record(it,res){
+  doneRes[it.id]=res;
+  if(res.stopped||res.back)return;
+  const s=stats[it.id]||{n:0,clean:0};
+  s.n++;if(res.clean)s.clean++;s.last=res.clean?'clean':'slip';s.lvl=lvl();s.t=Date.now();
+  stats[it.id]=s;saveStats();
+}
+async function runScene(R){
+  const [from,to]=scopeIdx(),sec=sections[si];
+  let start=from;
+  if(selId){const k=ITEMS().findIndex(x=>x.id===selId);if(k>=from&&k<to)start=k;selId=null}
+  const loops=sec.kind==='loop'||sec.kind==='beat'||S.repScenes;
+  let pass=1,pct=0,res=null;
+  for(;;){
+    res=await runOnce(R,start,from,to);
+    if(R.stopped)return;
+    pct=res.pct;
+    const again=loops&&(S.repeat==='on'||(S.repeat==='3'&&pass<3)||(S.repeat==='clean'&&(lvl()===1?pass<3:pct<100)&&pass<20));
+    if(!again)break;
+    pass++;start=from;
+    setState(`Again: pass ${pass}${S.repeat==='3'?' of 3':''}`,'talk');
+    await tone('ok');await wait(1400,R);if(R.stopped)return;
+    doneRes={};render();
+  }
+  setState(pass>1?`Done after ${pass} passes`:'Section done');
+  if(res.total){
+    const best=store.get('best.'+doc.sid,{});const key=sec.title+':'+lvl();best[key]=Math.max(best[key]||0,pct);store.set('best.'+doc.sid,best);
+    const lead=`${res.clean} of ${res.total} lines clean (${pct}%)${pass>1?` on the last pass, after ${pass} passes`:''}.`;
+    if(pct>=90&&lvl()<5)toast(`${lead} Ready for level ${lvl()+1}.`,[['Go to level '+(lvl()+1),()=>{setLvl(lvl()+1)}]]);
+    else toast(lead+(pct<90?' Run it again, or drill the ones you missed in level 5.':''));
+  }
+}
+async function runOnce(R,i,from,to){
+  const mineInRun=[];
+  while(i<to&&!R.stopped){
+    const it=ITEMS()[i];R.ctl=null;
+    if(it.kind==='head'){i++;continue}
+    if(it.kind==='dir'){if(S.readDirs!=='off'){setCur(it.id);await playOther(it,R)}if(R.stopped)break;i++;continue}
+    setCur(it.id);
+    if(isMine(it)&&lvl()>=2){
+      await wait(250,R);if(R.stopped)break;
+      const res=await listenLine(it,R);if(R.stopped)break;
+      if(res.back){i=prevLine(i,from);delete doneRes[it.id];continue}
+      record(it,res);repaint(it.id);if(!mineInRun.includes(it.id))mineInRun.push(it.id);
+      if(!res.skipped)await tone('ok');
+      i++;continue;
+    }
+    const res=await playOther(it,R);if(R.stopped)break;
+    if(res==='back'){i=prevLine(i,from);continue}
+    await wait(200,R);i++;
+  }
+  if(lvl()<2||!mineInRun.length)return {pct:100,clean:0,total:0};
+  const c=mineInRun.filter(id=>doneRes[id]&&doneRes[id].clean).length;
+  return {pct:Math.round(100*c/mineInRun.length),clean:c,total:mineInRun.length};
+}
+function prevLine(i,from){let j=i-1;while(j>from&&ITEMS()[j].kind!=='line')j--;return Math.max(from,j)}
+function playOther(it,R){
+  return new Promise(async ok=>{
+    let res='done';
+    R.ctl={back:()=>{res='back';stopSound()},skip:()=>{res='skip';stopSound()},line:()=>{}};
+    await playItem(it,R);ok(res);
+  });
+}
+function cueFor(idx){
+  // the speech just before this line, in the same scene
+  const s=scenes.find(s=>idx>=s.from&&idx<s.to);
+  for(let j=idx-1;j>=(s?s.from:0);j--){const it=ITEMS()[j];if(it.kind==='line')return it}
+  return null;
+}
+async function drill(R){
+  let pool=[];
+  const all=ITEMS();
+  if(S.scope==='scene'){const [a,b]=scopeIdx();pool=all.slice(a,b).filter(isMine)}
+  else pool=all.filter(isMine);
+  if(S.scope==='weak')pool=pool.filter(it=>!stats[it.id]||stats[it.id].last!=='clean');
+  if(!pool.length){toast(S.scope==='weak'?'No weak lines. Every line was clean the last time you said it.':'No lines for your part in this scene.');return}
+  if(S.order==='mix')for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+  const q=pool.map(it=>({it,tries:0})),total=pool.length;let cleanCount=0,n=0;
+  while(q.length&&!R.stopped){
+    const job=q.shift();const it=job.it;n++;
+    const idx=all.indexOf(it),cue=cueFor(idx);
+    if(cue){setCur(cue.id);setState(`Cue ${Math.min(n,total)} of ${total}${job.tries?' (again)':''}`,'talk');
+      const r=await playOther(cue,R);if(R.stopped)break;if(r==='skip'){continue}
+    }
+    setCur(it.id);
+    const res=await listenLine(it,R);if(R.stopped)break;
+    if(res.back){q.unshift(job);n--;continue}
+    record(it,res);repaint(it.id);
+    if(res.clean){if(!job.tries)cleanCount++;await tone('ok')}
+    else if(S.requeue&&job.tries<3&&!res.skipped){job.tries++;q.splice(Math.min(2,q.length),0,job)}
+    await wait(500,R);
+    if(q.length&&q[0].it!==it){delete doneRes[it.id]}
+  }
+  if(R.stopped)return;
+  setState('Drill done');
+  toast(`Drill done: ${cleanCount} of ${total} lines clean on the first try.`+(cleanCount<total?' The others came back until you had them.':''));
+}
+
+// ---------- recording cues ----------
+let recMode=null; // {list:[ids], i, mr, chunks, stream}
+function enterRecMode(){
+  if(!doc){openSheet('shScript');return}
+  stop();closeSheets();
+  const [a,b]=scopeIdx();
+  const list=ITEMS().slice(a,b).filter(it=>it.kind==='line'&&!isMine(it)).map(it=>it.id);
+  if(!list.length){toast('No other characters’ lines in this scene to record.');return}
+  recMode={list,i:0};ui();setCur(list[0]);recStatus();
+}
+function recStatus(){
+  if(!recMode)return;const id=recMode.list[recMode.i];
+  setState(`Cue ${recMode.i+1} of ${recMode.list.length}`+(haveRec.has(id)?' · recorded':''),recMode.mr?'rec':'');
+  heard('');
+}
+async function recToggle(){
+  if(!recMode)return;
+  if(recMode.mr){recMode.mr.stop();return}
+  const id=recMode.list[recMode.i];
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
+    const mr=new MediaRecorder(stream),chunks=[];
+    mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    mr.onstop=async()=>{
+      stream.getTracks().forEach(t=>t.stop());
+      const blob=new Blob(chunks,{type:mr.mimeType||'audio/mp4'});
+      if(recMode)recMode.mr=null;
+      if(blob.size>1000){await recPut(rkey(id),blob);haveRec.add(id)}
+      repaint(id);ui();
+      if(recMode&&recMode.i<recMode.list.length-1){recMode.i++;setCur(recMode.list[recMode.i])}
+      recStatus();
+    };
+    recMode.mr=mr;mr.start();ui();recStatus();
+  }catch(e){toast('The microphone isn’t available for recording. On the iPhone: Settings › Apps › Safari › Microphone → Allow.')}
+}
+function recMove(d){if(!recMode||recMode.mr)return;recMode.i=Math.max(0,Math.min(recMode.list.length-1,recMode.i+d));setCur(recMode.list[recMode.i]);recStatus()}
+async function recPlay(){if(!recMode||recMode.mr)return;unlockAudio();const id=recMode.list[recMode.i];const b=await recGet(rkey(id));if(b)playBlob(b);else toast('Nothing recorded for this line yet.')}
+function exitRecMode(){if(recMode&&recMode.mr)recMode.mr.stop();recMode=null;curId=null;ui();render();setState('Ready')}
+
+// ---------- controls ----------
+function ui(){
+  const g=$('go');
+  g.textContent=run?'Stop':recMode?'Done':'Start';g.classList.toggle('on',!!run);g.setAttribute('aria-pressed',!!run);
+  $('bot').classList.toggle('open',!!run||!!recMode);
+  $('scene').disabled=!!run;$('lvl').disabled=!!run;
+  const c=$('ctrl');
+  if(recMode){
+    c.innerHTML=`<button id="cA">‹ Prev</button><button id="cB" class="big${recMode.mr?' recording':''}">${recMode.mr?'■ Stop':'● Record'}</button><button id="cC">Next ›</button>`;
+    $('cA').onclick=()=>recMove(-1);$('cB').onclick=recToggle;$('cC').onclick=()=>recMove(1);
+    c.insertAdjacentHTML('beforeend','');
+    $('state').onclick=recPlay;
+  }else{
+    c.innerHTML=`<button id="cA">Back</button><button id="cB" class="big">Line!</button><button id="cC">Skip</button>`;
+    $('cA').onclick=()=>run&&run.ctl&&run.ctl.back();
+    $('cB').onclick=()=>run&&run.ctl&&run.ctl.line();
+    $('cC').onclick=()=>run&&run.ctl&&run.ctl.skip();
+    $('state').onclick=null;
+  }
+  document.documentElement.style.setProperty('--botH',$('bot').offsetHeight+'px');
+}
+function setLvl(n){S.lvl=n;$('lvl').value=n;applySettings();render()}
+
+// ---------- popover for a tapped line ----------
+function showPop(it,el){
+  const pop=$('pop'),names=Object.keys(charCounts()).sort();
+  const spoken=it.kind==='line';
+  pop.innerHTML=`<label for="pWho">Who says this?</label>
+    <select id="pWho"><option value="">(Stage direction)</option>${names.map(n=>`<option${n===it.who?' selected':''}>${esc(n)}</option>`).join('')}<option value="+">New name…</option></select>
+    <div class="row"><button class="go" id="pStart">Start here</button>${spoken?'<button id="pPlay">▶ Play</button>':''}</div>
+    <div class="row">${spoken&&!isMine(it)?`<button id="pRec">● Record</button>`:''}${haveRec.has(it.id)?'<button id="pDel">Delete recording</button>':''}<button id="pJoin">Join to line above</button></div>
+    <label style="margin-top:12px">Beats and loops</label>
+    <div class="row">${doc.beats&&doc.beats[it.id]?'<button id="pBeatX">Remove beat</button><button id="pBeatN">Rename beat</button>':'<button id="pBeat">New beat starts here</button>'}</div>
+    <div class="row"><button id="pLoopA">Loop from here</button><button id="pLoopB">Loop to here</button>${doc.loop?'<button id="pLoopX">Clear loop</button>':''}</div>
+    <div class="row"><button id="pX">Close</button></div>`;
+  pop.classList.add('open');
+  const r=el.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
+  pop.style.left=Math.max(8,Math.min(innerWidth-pw-8,r.left))+'px';
+  pop.style.top=(r.bottom+ph+12<innerHeight?r.bottom+6:Math.max(8,r.top-ph-6))+'px';
+  $('pWho').onchange=e=>{
+    let v=e.target.value;
+    if(v==='+'){v=(prompt('Character name')||'').trim().toUpperCase();if(!v){e.target.value=it.who;return}}
+    if(v){it.kind='line';it.who=v}else{it.kind='dir';it.who=''}
+    saveDoc();rebuild();render();closePop();
+  };
+  $('pStart').onclick=()=>{selId=it.id;closePop();start()};
+  if($('pPlay'))$('pPlay').onclick=()=>{unlockAudio();playItem(it,null)};
+  if($('pRec'))$('pRec').onclick=()=>{closePop();enterRecMode();if(recMode){const k=recMode.list.indexOf(it.id);if(k>=0){recMode.i=k;setCur(it.id);recStatus()}}};
+  if($('pDel'))$('pDel').onclick=async()=>{await recDel(rkey(it.id));haveRec.delete(it.id);repaint(it.id);closePop()};
+  $('pJoin').onclick=()=>{
+    const k=doc.items.indexOf(it);if(k<1)return closePop();
+    const p=doc.items[k-1];if(p.kind==='head')return closePop();
+    p.text=joinText(p.text,it.text);doc.items.splice(k,1);
+    saveDoc();rebuild();render();closePop();
+  };
+  const beatName=def=>{const v=prompt('Name this beat (for example “Emily asks to go back”)',def||'');return v==null?null:(v.trim()||def||'Beat at “'+firstWords(it)+'…”')};
+  if($('pBeat'))$('pBeat').onclick=()=>{const n=beatName('');if(n==null)return;doc.beats=doc.beats||{};doc.beats[it.id]=n;saveDoc();rebuild();render();closePop();toast(`Beat “${n}” added. Pick it from the scene menu to run or loop it.`)};
+  if($('pBeatN'))$('pBeatN').onclick=()=>{const n=beatName(doc.beats[it.id]);if(n==null)return;doc.beats[it.id]=n;saveDoc();rebuild();render();closePop()};
+  if($('pBeatX'))$('pBeatX').onclick=()=>{delete doc.beats[it.id];saveDoc();rebuild();render();closePop()};
+  const setLoop=(end)=>{
+    if(end){if(!doc.loop){const sc=scenes.find(s=>{const i=idxOf(it.id);return i>=s.from&&i<s.to});doc.loop={from:ITEMS()[sc?sc.from:0].id,to:it.id}}else doc.loop.to=it.id}
+    else doc.loop={from:it.id,to:doc.loop?doc.loop.to:null};
+    saveDoc();si=0;rebuild();si=0;$('scene').value=0;render();closePop();
+    toast(end?'Loop end set. Tap Start to run the loop.':'Loop start set. Now tap the last line of the loop and choose “Loop to here” (or tap Start to loop to the end of the scene).');
+  };
+  $('pLoopA').onclick=()=>setLoop(false);
+  $('pLoopB').onclick=()=>setLoop(true);
+  if($('pLoopX'))$('pLoopX').onclick=()=>{doc.loop=null;saveDoc();si=0;rebuild();render();closePop()};
+  $('pX').onclick=closePop;
+}
+function closePop(){$('pop').classList.remove('open')}
+
+// ---------- cast sheet ----------
+function renderCast(){
+  if(!doc){$('castList').innerHTML='<li>Load a script first.</li>';return}
+  const c=charCounts(),names=Object.keys(c).sort((a,b)=>c[b]-c[a]);
+  const vopts=VOICES.map(v=>`<option value="${esc(v.voiceURI)}">${esc(v.name)}</option>`).join('');
+  $('castList').innerHTML=names.map(n=>{const me=doc.mine.includes(n),v=doc.voices[n]||{};
+    return `<li data-n="${esc(n)}"><input type="checkbox" class="me" aria-label="I play ${esc(n)}"${me?' checked':''}><span class="nm">${esc(n)}<small>${c[n]} line${c[n]>1?'s':''}${me?' · you':''}</small></span>
+    <select class="merge" aria-label="Same as"><option value="">Same as…</option>${names.filter(x=>x!==n).map(x=>`<option>${esc(x)}</option>`).join('')}</select>
+    ${me?'':`<div class="vx"><select class="voice" aria-label="Voice for ${esc(n)}"><option value="">Automatic voice</option>${vopts}</select><select class="pitch" aria-label="Pitch"><option value="0.8">Low</option><option value="1">Mid</option><option value="1.2">High</option></select><button class="test">▶</button></div>`}</li>`}).join('');
+  $('castList').querySelectorAll('li').forEach(li=>{
+    const n=li.dataset.n,v=doc.voices[n]||{};
+    const vs=li.querySelector('.voice'),ps=li.querySelector('.pitch');
+    if(vs){vs.value=v.uri||'';ps.value=String(v.pitch||1)}
+  });
+}
+$('castList').addEventListener('change',e=>{
+  const li=e.target.closest('li');if(!li||!doc)return;const n=li.dataset.n;
+  if(e.target.classList.contains('me')){$('toast').classList.remove('open');doc.mine=e.target.checked?[...new Set([...doc.mine,n])]:doc.mine.filter(x=>x!==n);saveDoc();renderCast();rebuild();render()}
+  if(e.target.classList.contains('merge')&&e.target.value){const to=e.target.value;doc.items.forEach(it=>{if(it.who===n)it.who=to});if(doc.mine.includes(n)){doc.mine=[...new Set(doc.mine.filter(x=>x!==n).concat(to))]}saveDoc();renderCast();rebuild();render()}
+  if(e.target.classList.contains('voice')||e.target.classList.contains('pitch')){doc.voices[n]={uri:li.querySelector('.voice').value,pitch:+li.querySelector('.pitch').value};saveDoc()}
+});
+$('castList').addEventListener('click',e=>{
+  if(!e.target.classList.contains('test'))return;unlockAudio();
+  const n=e.target.closest('li').dataset.n,it=ITEMS().find(x=>x.who===n);
+  speak(it?it.text.split(/\s+/).slice(0,14).join(' '):'Hello there.',voiceFor(n));
+});
+
+// ---------- progress sheet ----------
+function renderProg(){
+  if(!doc||!doc.mine.length){$('progBody').innerHTML='<p class="hint">Tick your part in Cast and voices first.</p>';return}
+  const best=store.get('best.'+doc.sid,{});
+  let tot=0,cl=0;
+  const rows=scenes.map((s,i)=>{
+    const mine=ITEMS().slice(s.from,s.to).filter(isMine);if(!mine.length)return '';
+    const c=mine.filter(it=>stats[it.id]&&stats[it.id].last==='clean').length,tried=mine.filter(it=>stats[it.id]).length;
+    tot+=mine.length;cl+=c;
+    let top=0;for(let L=2;L<=5;L++)if((best[s.title+':'+L]||0)>=90)top=L;
+    return `<tr><td>${esc(s.title)}<div class="bar"><i style="width:${Math.round(100*c/mine.length)}%"></i></div></td><td class="n">${c} / ${mine.length}${tried<mine.length?`<br><small style="color:var(--dim)">${mine.length-tried} not tried</small>`:''}</td><td class="n">${top?'Level '+top:'–'}</td></tr>`;
+  }).join('');
+  $('progBody').innerHTML=`<p><b>${cl} of ${tot}</b> of your lines were clean the last time you said them.</p>
+  <table class="prog"><thead><tr><th>Scene</th><th class="n">Clean</th><th class="n">Clean run at</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// ---------- sheets, toast ----------
+function openSheet(id){
+  closePop();document.querySelectorAll('.sheet').forEach(s=>s.classList.toggle('open',s.id===id));$('scrim').classList.add('open');
+  if(id==='shCast')renderCast();if(id==='shProg')renderProg();if(id==='shScript')renderLib();
+}
+function closeSheets(){document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('open'));$('scrim').classList.remove('open')}
+let toastT=null;
+function toast(msg,actions){
+  const t=$('toast');clearTimeout(toastT);
+  t.innerHTML=`<div>${esc(msg)}</div><div class="row">${(actions||[]).map((a,i)=>`<button data-a="${i}" class="go">${esc(a[0])}</button>`).join('')}<button data-a="x">OK</button></div>`;
+  t.classList.add('open');
+  t.onclick=e=>{const b=e.target.closest('button');if(!b)return;t.classList.remove('open');if(b.dataset.a!=='x')actions[+b.dataset.a][1]()};
+  if(!actions)toastT=setTimeout(()=>t.classList.remove('open'),9000);
+}
+
+// ---------- reading files ----------
+function need(src,global){return new Promise((ok,no)=>{if(window[global])return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)})}
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+async function readPdf(f,progress){
+  await need(PDFJS+'pdf.min.js','pdfjsLib');
+  try{const w=await (await fetch(PDFJS+'pdf.worker.min.js')).text();pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([w],{type:'text/javascript'}))}
+  catch(x){pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js'}
+  const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,pages=[];
+  let itCh=0,allCh=0;
+  for(let n=1;n<=pdf.numPages;n++){
+    const page=await pdf.getPage(n),tc=await page.getTextContent(),fonts={};
+    try{await page.getOperatorList();for(const it of tc.items)if(!(it.fontName in fonts)){let ital=false;try{const fo=page.commonObjs.get(it.fontName);ital=!!(fo&&(fo.italic||/italic|oblique|[-,]it$|-it[A-Z]|bookit/i.test(fo.name||'')))}catch(e){}fonts[it.fontName]=ital}}catch(e){}
+    const lines=[];let cur=null;
+    for(const it of tc.items){
+      if(!it.str)continue;
+      const x=it.transform[4],y=it.transform[5],h=Math.abs(it.transform[3])||it.height||10,ital=!!fonts[it.fontName];
+      if(!cur||Math.abs(y-cur.y)>h*0.5){cur={y,x,x2:x,h,segs:[]};lines.push(cur)}
+      const gap=x-cur.x2;
+      cur.segs.push({s:it.str,it:ital,sep:cur.segs.length?(gap>h*1.6?'\t':gap>h*0.15?' ':''):''});
+      cur.x2=Math.max(cur.x2,x+it.width);cur.h=Math.max(cur.h,h);
+      const c=it.str.replace(/\s/g,'').length;allCh+=c;if(ital)itCh+=c;
+    }
+    pages.push(lines);
+    if(progress)progress(`Reading the PDF… page ${n} of ${pdf.numPages}`);
+  }
+  const useIt=allCh&&itCh/allCh<0.6;
+  const compose=l=>{
+    let t='',inIt=false;
+    for(const s of l.segs){
+      const letters=/[A-Za-z]/.test(s.s);
+      if(useIt&&s.it&&letters&&!inIt&&!/^\s*[(\[]/.test(s.s)&&!/[(\[]\s*$/.test(t)){t+=s.sep+'(';inIt=true;t+=s.s.replace(/^\s+/,'');continue}
+      if(inIt&&(!s.it&&letters)){t=t.replace(/\s+$/,'')+')';inIt=false}
+      t+=s.sep+s.s;
+    }
+    if(inIt)t=t.replace(/\s+$/,'')+')';
+    return t.replace(/[  ]+/g,' ').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/\(\)/g,'').replace(/ ?\t ?/g,'\t').trim();
+  };
+  // headers and footers: the same text in the top or bottom two lines of many pages
+  const key=t=>t.toLowerCase().replace(/\d+/g,'#').replace(/\s+/g,' ').trim(),edge={};
+  const texts=pages.map(ls=>ls.map(compose));
+  texts.forEach(ts=>{const set=new Set();[0,1,ts.length-2,ts.length-1].forEach(i=>{if(i>=0&&i<ts.length)set.add(key(ts[i]))});set.forEach(k=>edge[k]=(edge[k]||0)+1)});
+  const many=Math.max(3,pages.length*0.4);
+  const out=[];
+  pages.forEach((ls,p)=>{
+    let first=true;
+    ls.forEach((l,i)=>{
+      const t=texts[p][i];if(!t)return;
+      const atEdge=i<2||i>=ls.length-2;
+      if(atEdge&&edge[key(t)]>=many&&t.length<90)return;
+      if(/^(page\s*)?[-–]?\s*\d{1,4}\s*[-–]?\.?$/i.test(t))return;
+      if(/^[ivxlc]{1,6}$/i.test(t)&&atEdge)return;
+      out.push({t,x:l.x,tol:l.h*1.2,brk:first&&p>0});first=false;
+    });
+  });
+  return out;
+}
+async function ocrImages(files,progress){
+  await need('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js','Tesseract');
+  const worker=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text'&&progress)progress(`Reading page ${cur} of ${files.length}… ${Math.round(m.progress*100)}%`)}});
+  let cur=0,text='';
+  for(const f of files){cur++;const {data}=await worker.recognize(f);text+=data.text.replace(/\n{3,}/g,'\n\n')+'\n\n'}
+  await worker.terminate();
+  return text;
+}
+let pendingLines=null;   // lines from a PDF keep their layout; editing the text falls back to plain text
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const ph=t=>{$('txt').value='';$('txt').placeholder=t};
+  $('title').value=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ');
+  try{
+    if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){
+      ph('Reading the PDF…');
+      const lines=await readPdf(f,ph);
+      pendingLines=lines;$('txt').value=lines.map(l=>(l.brk?'':'')+l.t).join('\n');
+      $('txt').dataset.orig=$('txt').value;
+    }else if(/\.docx$/i.test(f.name)){
+      await need('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js','mammoth');
+      pendingLines=null;$('txt').value=(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value;
+    }else{pendingLines=null;$('txt').value=await f.text()}
+    $('txt').placeholder='';
+  }catch(x){pendingLines=null;ph('Couldn’t read that file. Try copying the text and pasting it here.')}
+  e.target.value='';
+};
+$('photo').onchange=async e=>{
+  const files=[...e.target.files];if(!files.length)return;
+  pendingLines=null;$('txt').value='';$('txt').placeholder='Getting the page reader ready (first time takes a moment)…';
+  try{const t=await ocrImages(files,s=>$('txt').placeholder=s);$('txt').value=t.trim();$('txt').placeholder='';if(!$('title').value)$('title').value='Script from photos'}
+  catch(x){$('txt').placeholder='Couldn’t read those photos. This needs an internet connection the first time.'}
+  e.target.value='';
+};
+$('useTxt').onclick=()=>{
+  const text=$('txt').value;if(!text.trim())return;
+  const lines=pendingLines&&$('txt').dataset.orig===text?pendingLines:textToLines(text);
+  if(addScript($('title').value.trim()||text.trim().split('\n')[0].slice(0,40),lines,text)){closeSheets();pendingLines=null}
+};
+$('sample').onclick=()=>{pendingLines=null;$('txt').value=SAMPLE;$('title').value='Sample: Our Town (Act III)'};
+$('lib').onchange=e=>{if(e.target.value){stop();openDoc(e.target.value)}};
+$('delScript').onclick=e=>{
+  if(!doc)return;
+  if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Tap again to remove';setTimeout(()=>{delete e.target.dataset.sure;e.target.textContent='Remove this script'},3000);return}
+  const sid=doc.sid;store.del('s.'+sid);store.del('st.'+sid);store.del('best.'+sid);store.del('pos.'+sid);
+  recKeys().then(ks=>ks.filter(k=>k.startsWith(sid+':')).forEach(recDel));
+  const L=lib().filter(x=>x.sid!==sid);store.set('lib',L);doc=null;scenes=[];
+  if(L.length)openDoc(L[0].sid);else{store.del('cur');$('scene').innerHTML='';render();renderLib()}
+  delete e.target.dataset.sure;e.target.textContent='Remove this script';
+};
+
+// ---------- events ----------
+$('go').onclick=()=>{if(recMode){exitRecMode();return}run?stop():start()};
+$('scene').onchange=e=>{si=+e.target.value;curId=null;doneRes={};render();$('view').scrollTop=0};
+$('lvl').onchange=e=>setLvl(+e.target.value);
+$('menu').onclick=()=>openSheet('shMenu');
+$('mRec').onclick=enterRecMode;
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openSheet(b.dataset.open));
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeSheets);
+$('scrim').onclick=closeSheets;
+$('drillWeak').onclick=()=>{S.scope='weak';$('scope').value='weak';applySettings();setLvl(5);closeSheets();start()};
+$('resetProg').onclick=e=>{if(!doc)return;if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Tap again to reset';setTimeout(()=>{delete e.target.dataset.sure;e.target.textContent='Reset progress'},3000);return}stats={};saveStats();store.del('best.'+doc.sid);renderProg();delete e.target.dataset.sure;e.target.textContent='Reset progress'};
+$('script').onclick=e=>{
+  if(run)return;
+  const el=e.target.closest('.it');if(!el||el.classList.contains('head'))return;
+  const it=byId(+el.dataset.id);if(!it)return;
+  if(recMode){const k=recMode.list.indexOf(it.id);if(k>=0&&!recMode.mr){recMode.i=k;setCur(it.id);recStatus()}return}
+  showPop(it,el);
+};
+$('view').addEventListener('scroll',closePop,{passive:true});
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('textarea,input,select'))return;
+  if(e.key==='Escape'){closePop();closeSheets()}
+  if(e.key===' '&&run&&run.ctl){e.preventDefault();run.ctl.line()}
+});
+new ResizeObserver(()=>document.documentElement.style.setProperty('--topH',$('top').offsetHeight+'px')).observe($('top'));
+let wl=null;
+async function lock(){try{if(navigator.wakeLock&&!wl)wl=await navigator.wakeLock.request('screen');wl&&wl.addEventListener('release',()=>wl=null)}catch(x){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')lock()});
+document.addEventListener('pointerdown',lock,{once:true});
+
+const SAMPLE=`ACT III
+
+EMILY. Live people don't understand, do they?
+
+MRS. GIBBS. No, dear — not very much.
+
+EMILY. They're sort of shut up in little boxes, aren't they? I feel as though I knew them last a thousand years ago.
+
+MRS. GIBBS. Wait, Emily. Just wait.
+
+EMILY. But, Mother Gibbs, one can go back; one can go back there again, into living. I feel it. I know it.
+
+MRS. GIBBS. Yes, of course you can.
+
+EMILY. I can go back there and live all those days over again. Why not?
+
+MRS. GIBBS. All I can say is, Emily, don't.
+
+EMILY. (She appeals urgently to the Stage Manager.) But it's true, isn't it? I can go and live back there again.
+
+STAGE MANAGER. Yes, some have tried, but they soon come back here.
+
+MRS. GIBBS. Don't do it, Emily.`;
+
+// ---------- start up ----------
+bindSettings();applySettings();$('lvl').value=S.lvl;ui();
+$('support').textContent=SR?'Speech recognition: Safari sends your voice to Apple to turn it into text while the mic is on. Your script stays on this device.':'This browser has no speech recognition. Open this page in Safari on the iPhone or iPad.';
+const cur=store.get('cur','');
+if(cur&&store.get('s.'+cur,null))openDoc(cur);else{emptyState();renderLib()}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.__ob={get doc(){return doc},parseScript,textToLines};
+}
+</script>
+</body>
+</html>
