@@ -252,6 +252,9 @@ table.prog{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
     <h3>Voices</h3>
     <label for="rate">Speaking speed <span id="rateV"></span></label>
     <input type="range" id="rate" min="0.7" max="1.4" step="0.05">
+    <label for="pace">How soon the next cue comes in</label>
+    <select id="pace"><option value="snappy">Right on my last word (no beep)</option><option value="quick">Quick: a short beep, then straight in</option><option value="relaxed">Relaxed: a beat after the beep</option></select>
+    <p class="hint">Faster or slower voices: Speaking speed, above.</p>
     <label for="myVoice">Voice for my own lines (level 1) and prompts</label>
     <select id="myVoice"></select>
     <label for="readDirs">Stage directions</label>
@@ -615,8 +618,11 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('ob.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ob.'+k,JSON.stringify(v))}catch(e){toast('This device is out of storage space for scripts. Remove an old script in Scripts.')}},del(k){try{localStorage.removeItem('ob.'+k)}catch(e){}}};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const S=Object.assign({fs:22,theme:'dark',lang:'en-US',strict:'gist',sv:2,names:true,alts:'',rate:1,readDirs:'off',repeat:'clean',repScenes:false,cue:'tail',slip:'both',quiet:5,scope:'scene',order:'in',requeue:true,myVoice:'',lvl:2},store.get('settings',{}));
+const S=Object.assign({fs:22,theme:'dark',lang:'en-US',strict:'gist',sv:2,names:true,alts:'',rate:1,readDirs:'off',repeat:'clean',repScenes:false,cue:'tail',slip:'both',quiet:5,scope:'scene',order:'in',requeue:true,myVoice:'',lvl:2,pace:'quick'},store.get('settings',{}));
 let opts={};
+// How fast the next cue comes in after a line: beep after your line?, pause after your line, pause between other lines, wait for an unclear last word
+const PACES={snappy:{beep:false,after:0,between:0,settle:900},quick:{beep:true,after:0,between:60,settle:1100},relaxed:{beep:true,after:300,between:200,settle:1400}};
+const PACE=()=>PACES[S.pace]||PACES.quick;
 let doc=null;          // {sid,title,items,mine:[],voices:{}}
 let scenes=[],si=0,selId=null,stats={};
 let run=null,curId=null,doneRes={},active=null;
@@ -657,7 +663,7 @@ function applySettings(){
 function bindSettings(){
   if(S.readDirs===true)S.readDirs='full';
   if(!S.sv||S.sv<2){S.strict='gist';S.sv=2}if(S.readDirs===false)S.readDirs='off';
-  for(const id of ['fs','theme','lang','strict','alts','rate','cue','slip','quiet','scope','order','myVoice','readDirs','repeat']){
+  for(const id of ['fs','theme','lang','strict','alts','rate','cue','slip','quiet','scope','order','myVoice','readDirs','repeat','pace']){
     const el=$(id);el.value=S[id];
     el.addEventListener('input',()=>{S[id]=el.type==='range'||id==='quiet'?+el.value:el.value;applySettings();if(id==='fs'&&doc)render()});
   }
@@ -972,7 +978,7 @@ function listenLine(it,R){
         const lastOk=r.st[r.ej-1]==='m'||A.slipped.has(A.p+r.ej-1)||(GIST&&SMALL.has(Er[r.ej-1].w)&&r.st.slice(0,-1).some(x=>x==='m'));
         if(lastOk){done();return}
         // last word not right yet: give the recognizer a moment to settle
-        A.settle=setTimeout(()=>{if(A.over||A.busy)return;const kk=r.st.findIndex((s,i)=>s!=='m'&&!A.slipped.has(A.p+i)&&!(GIST&&SMALL.has(Er[i].w)));slip(A.p+(kk<0?r.ej-1:kk))},1400);
+        A.settle=setTimeout(()=>{if(A.over||A.busy)return;const kk=r.st.findIndex((s,i)=>s!=='m'&&!A.slipped.has(A.p+i)&&!(GIST&&SMALL.has(Er[i].w)));slip(A.p+(kk<0?r.ej-1:kk))},PACE().settle);
       }
     };
     const done=()=>{
@@ -1102,13 +1108,13 @@ async function runOnce(R,i,from,to){
       const res=await listenLine(it,R);if(R.stopped)break;
       if(res.back){i=prevLine(i,from);delete doneRes[it.id];continue}
       record(it,res);repaint(it.id);if(!mineInRun.includes(it.id))mineInRun.push(it.id);
-      if(!res.skipped)await tone('ok');
-      await wait(300,R);
+      if(!res.skipped&&PACE().beep)await tone('ok');
+      await wait(PACE().after,R);
       i++;continue;
     }
     const res=await playOther(it,R);if(R.stopped)break;
     if(res==='back'){i=prevLine(i,from);continue}
-    await wait(200,R);i++;
+    await wait(PACE().between,R);i++;
   }
   if(lvl()<2||!mineInRun.length)return {pct:100,clean:0,total:0};
   const c=mineInRun.filter(id=>doneRes[id]&&doneRes[id].clean).length;
@@ -1147,9 +1153,9 @@ async function drill(R){
     const res=await listenLine(it,R);if(R.stopped)break;
     if(res.back){q.unshift(job);n--;continue}
     record(it,res);repaint(it.id);
-    if(res.clean){if(!job.tries)cleanCount++;await tone('ok')}
+    if(res.clean){if(!job.tries)cleanCount++;if(PACE().beep)await tone('ok')}
     else if(S.requeue&&job.tries<3&&!res.skipped){job.tries++;q.splice(Math.min(2,q.length),0,job)}
-    await wait(500,R);
+    await wait(PACE().after+200,R);
     if(q.length&&q[0].it!==it){delete doneRes[it.id]}
   }
   if(R.stopped)return;
