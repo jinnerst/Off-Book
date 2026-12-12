@@ -130,6 +130,20 @@ table.prog{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
 .toast.open{display:block}
 .toast .row{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
 .busy{color:var(--hint)}
+.wbox{margin-top:22px;border:1px solid var(--line);border-radius:14px;padding:4px 14px 14px;background:var(--bg)}
+.wbox h3{margin-top:12px}
+.upl{display:flex!important;flex-direction:column;align-items:center;justify-content:center;min-height:66px;border-radius:14px;font-weight:600!important;font-size:18px;cursor:pointer;margin:10px 0 0!important;text-align:center;padding:8px}
+.upl.main{background:var(--here);color:#06201c}
+.upl.alt{background:var(--hereBg);color:var(--ink);border:2px solid var(--here)}
+.upl small{display:block;font-weight:400;font-size:13px;opacity:.85}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.welcome{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;padding:calc(env(safe-area-inset-top) + 28px) 22px calc(env(safe-area-inset-bottom) + 28px);display:none}
+.welcome.open{display:block}
+.welcome .in{max-width:32em;margin:0 auto}
+.welcome h1{font:600 clamp(30px,8vw,44px)/1.1 Literata,Georgia,serif;margin:0 0 .4em}
+.welcome ol{padding-left:1.2em;font-size:17px}
+.welcome li{margin:0 0 .6em}
+.welcome .go{min-height:56px;width:100%;font-size:18px;margin-top:18px}
 </style>
 </head>
 <body>
@@ -155,6 +169,19 @@ table.prog{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
 </footer>
 
 <div class="pop" id="pop" role="dialog" aria-label="Line"></div>
+<div class="welcome" id="welcome" role="dialog" aria-label="Welcome"><div class="in">
+  <h1>Off Book</h1>
+  <p style="font-size:18px">A scene partner for learning lines. It reads the other parts aloud, listens while you say yours, and tells you when you've gone off the line.</p>
+  <ol>
+    <li><b>Upload your script</b>: a PDF, photos of the pages, or pasted text.</li>
+    <li><b>Tick the part you play.</b> Everyone else gets a voice.</li>
+    <li><b>Pick a level and tap Start.</b> Begin at 1 Listen and work up to 5 Cue drill.</li>
+  </ol>
+  <p style="color:var(--soft);font-size:15px">Use Safari on an iPhone or iPad, with the side switch off Silent. Your scripts and recordings stay on your phone. Only your voice, while the mic is on, goes to Apple to be turned into text.</p>
+  <p style="color:var(--soft);font-size:15px">This is a work in progress. Thoughts are welcome: ☰ › Send feedback.</p>
+  <button class="go" id="wGo">📄 Upload a script</button>
+  <button id="wTry" style="width:100%;margin-top:10px;min-height:50px">Try a sample scene first</button>
+</div></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="scrim" id="scrim"></div>
 
@@ -168,6 +195,7 @@ table.prog{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
     <button data-open="shProg">Progress<small>How each scene is going, and drill your weak lines</small></button>
     <button data-open="shSet">Settings<small>Prompts, text size, cue drill options</small></button>
     <button data-open="shHelp">How the levels work</button>
+    <button id="mFeed">Send feedback<small>What works, what doesn't, what you'd want</small></button>
   </div>
 </section>
 
@@ -178,17 +206,27 @@ table.prog{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
     <select id="lib"></select>
     <div class="row"><button id="delScript">Remove this script</button></div>
     <h3>Add a script</h3>
-    <label for="file">PDF of the script or sides</label>
-    <input type="file" id="file" accept=".pdf,.txt,.fountain,.docx,application/pdf,text/plain">
-    <label for="photo">Paper script: photograph the pages</label>
-    <input type="file" id="photo" accept="image/*" multiple>
+    <label for="file" class="upl main">📄 Upload a script<small>PDF, Word or text file of the script or sides</small></label>
+    <input type="file" id="file" class="vh" accept=".pdf,.txt,.fountain,.docx,application/pdf,text/plain">
+    <label for="photo" class="upl alt">📷 Photograph paper pages<small>For a printed script</small></label>
+    <input type="file" id="photo" class="vh" accept="image/*" multiple>
     <p class="hint">Pick several photos at once, in page order. Flat pages in good light read best. Reading takes about 10 to 20 seconds a page.</p>
     <label class="tog"><input type="checkbox" id="trim" checked> Skip title page, rights notices, cast list and prop lists</label>
     <label for="title">Title</label>
     <input type="text" id="title" placeholder="e.g. Our Town">
-    <label for="txt">The text (check it, or paste here)</label>
+    <label for="txt">The text (check it, or paste a scene here)</label>
     <textarea id="txt" placeholder="Paste a scene. Put each speech after the character's name, like&#10;&#10;EMILY. Mama, am I good looking?&#10;MRS. GIBBS. Yes, of course you are."></textarea>
     <div class="row"><button id="useTxt" class="go">Use this script</button><button id="sample">Load a sample scene</button></div>
+    <div class="wbox">
+      <h3 id="showWordsL">Unique words in this script</h3>
+      <label for="myWords">🎭 Your words: how <u>you</u> say them</label>
+      <textarea id="myWords" style="min-height:100px" placeholder="skellig&#10;grathe = grayth"></textarea>
+      <p class="hint">Words in <b>your</b> lines that are unique to this script: invented words, slang, jargon, names. One per line. They're never marked wrong. If you say one differently from how it's spelled, add “=” and spell it how you say it, so the listening knows it.</p>
+      <label for="cueWords">🔊 Other characters' words: how the <u>voices</u> say them</label>
+      <textarea id="cueWords" style="min-height:100px" placeholder="Ballyhaunis = bally hawn iss&#10;Siobhan = shivawn"></textarea>
+      <p class="hint">Words the computer voices get wrong in the <b>cue</b> lines. One per line: the word, “=”, then spell it how it should sound. Common names (Leicester, Siobhan, Des Moines…) are already built in.</p>
+      <p class="hint">You can also tap any line in the script and choose “Unique words in this line”.</p>
+    </div>
     <p class="note">Scripts and recordings stay on this device. The only thing that leaves it is your voice while the mic is listening, which Apple turns into text.</p>
   </div>
 </section>
@@ -350,6 +388,8 @@ function numWords(s){
 let GIST=false,LOOSE=false,WILD=false;
 // words that are names or places in this script (capitalized mid-sentence somewhere, or part of a character's name)
 let NAMESET=new Set();
+// show words the actor marked "never mark wrong" (per script)
+let FREESET=new Set();
 const CONTR={im:'i am',youre:'you are',theyre:'they are',dont:'do not',doesnt:'does not',didnt:'did not',cant:'can not',cannot:'can not',wont:'will not',isnt:'is not',arent:'are not',wasnt:'was not',werent:'were not',havent:'have not',hasnt:'has not',hadnt:'had not',couldnt:'could not',wouldnt:'would not',shouldnt:'should not',ive:'i have',youve:'you have',weve:'we have',theyve:'they have',youll:'you will',theyll:'they will',itll:'it will',hes:'he is',shes:'she is',thats:'that is',whats:'what is',theres:'there is',heres:'here is',wheres:'where is',whos:'who is',lets:'let us',its:'it is',id:'i would',youd:'you would',hed:'he would',shed:'she would',theyd:'they would',ill:'i will',aint:'is not',yall:'you all',oclock:'o clock'};
 const SMALL=new Set(['a','an','the','and','but','so','oh','well','just','that','then','now','yes','yeah','no','oh','uh','um','ah','okay','ok','very','really','of','to','in','on','at','for','is','it','i','you','do','its','this','like','all','be','will','am','are','was','were','have','has','got','here','there','some','any','one']);
 function normTok(t){
@@ -418,7 +458,7 @@ function metaphone(w){
 function same(h,sw,o){
   const s=sw.w;
   if(h===s)return true;
-  if(o.wild&&sw.name)return true;      // names and places: whatever the recognizer made of it counts
+  if((o.wild&&sw.name)||sw.free)return true;      // names, places and show words: whatever the recognizer made of it counts
   if(HOMOMAP.has(h)&&HOMOMAP.get(h)===HOMOMAP.get(s))return true;
   const a=o.alts&&o.alts.get(s);if(a&&a.has(h))return true;
   if(o.names&&sw.name&&h[0]===s[0]&&Math.abs(h.length-s.length)<=3&&sim(h,s)>=0.6)return true;
@@ -446,7 +486,7 @@ function lineToks(text){
     if(paren){toks.push({t,paren:true,w0:E.length,w1:E.length});continue}
     const ws=normTok(t),w0=E.length;
     const cap=/^[“"‘'(]*[A-Z]/.test(t)&&!/^[“"‘'(]*I$/.test(t.replace(/[^A-Za-z“"‘'(]/g,''));
-    ws.forEach((w,i)=>E.push({w,name:(cap&&!sentStart&&i===0)||(cap&&NAMESET.has(w)),tok:toks.length}));
+    ws.forEach((w,i)=>E.push({w,name:(cap&&!sentStart&&i===0)||(cap&&NAMESET.has(w)),free:FREESET.has(w)||FREESET.has(ws.join('')),tok:toks.length}));
     toks.push({t,paren:false,w0,w1:E.length});
     sentStart=/[.!?:]["”’')]*$/.test(t);
   }
@@ -468,8 +508,8 @@ function alignLine(E,H,o){
       const sw=E[j-1];
       let best=D[i-1][j-1]+(same(H[i-1],sw,o)?0:1),b=1,v;
       if((v=D[i-1][j]+1)<best){best=v;b=2}
-      if((v=D[i][j-1]+(o.wild&&sw.name?0.3:1))<best){best=v;b=3}
-      if(o.wild&&sw.name){if(i>=2&&(v=D[i-2][j-1])<best){best=v;b=6}if(i>=3&&(v=D[i-3][j-1])<best){best=v;b=7}}
+      if((v=D[i][j-1]+((o.wild&&sw.name)||sw.free?0.3:1))<best){best=v;b=3}
+      if((o.wild&&sw.name)||sw.free){if(i>=2&&(v=D[i-2][j-1])<best){best=v;b=6}if(i>=3&&(v=D[i-3][j-1])<best){best=v;b=7}}
       if(i>=2&&(v=D[i-2][j-1])<best&&same(H[i-2]+H[i-1],sw,{alts:o.alts})){best=v;b=4}
       if(j>=2&&(v=D[i-1][j-2])<best&&H[i-1]===E[j-2].w+sw.w){best=v;b=5}
       D[i][j]=best;B[i][j]=b;
@@ -483,7 +523,7 @@ function alignLine(E,H,o){
     const b=i===0?3:j===0?2:B[i][j];
     if(b===1){st[j-1]=same(H[i-1],E[j-1],o)?'m':'s';heard[j-1]=H[i-1];i--;j--}
     else if(b===2){i--}
-    else if(b===3){st[j-1]=o.wild&&E[j-1].name?'m':'d';j--}
+    else if(b===3){st[j-1]=(o.wild&&E[j-1].name)||E[j-1].free?'m':'d';j--}
     else if(b===4||b===6){st[j-1]='m';i-=2;j--}
     else if(b===7){st[j-1]='m';i-=3;j--}
     else{st[j-1]='m';st[j-2]='m';i--;j-=2}
@@ -496,7 +536,7 @@ function confirmedSlip(st,skip,E){
   for(let k=st.length-1;k>=0;k--){ok[k]=after;if(st[k]==='m')after++}
   // content words missed or wrong in a row from k (little words and names in between don't break the run)
   const missRun=k=>{let n=0;for(let j=k;j<st.length;j++){if(st[j]==='m'&&!(E&&SMALL.has(E[j].w)))break;if(!free(j))n++}return n};
-  const free=k=>st[k]==='m'||(skip&&skip(k))||(GIST&&E&&SMALL.has(E[k].w))||(WILD&&E&&E[k].name);
+  const free=k=>st[k]==='m'||(skip&&skip(k))||(GIST&&E&&SMALL.has(E[k].w))||(WILD&&E&&E[k].name)||(E&&E[k].free);
   for(let k=0;k<st.length;k++){
     if(free(k))continue;
     if(LOOSE&&missRun(k)>=3)return k;   // clearly lost the line
@@ -769,8 +809,12 @@ function applySettings(){
   }
   // "say it like" list: the voices use it, and the recognizer accepts it too
   SAYAS=[];
-  const mine=new Set((S.sayAs||'').split('\n').map(l=>l.split('=')[0].trim().toLowerCase()).filter(Boolean));
-  const lines=(S.sayAs||'').split('\n').concat(SAY_BUILTIN.split('\n').filter(l=>!mine.has(l.split('=')[0].trim().toLowerCase())));
+  // the characters' words first (how the voices say them), then how I say my words (for prompts), then my settings list, then the built-in list
+  const cw=Object.entries((doc&&doc.cuewords)||{}).filter(([w,v])=>v).map(([w,v])=>w+' = '+v);
+  const mw=Object.entries((doc&&doc.mywords)||{}).filter(([w,v])=>v&&!(doc.cuewords||{})[w]).map(([w,v])=>w+' = '+v);
+  const show=cw.concat(mw);
+  const mine=new Set(show.concat((S.sayAs||'').split('\n')).map(l=>l.split('=')[0].trim().toLowerCase()).filter(Boolean));
+  const lines=show.concat((S.sayAs||'').split('\n').filter(l=>!show.some(x=>x.split('=')[0].trim().toLowerCase()===l.split('=')[0].trim().toLowerCase()))).concat(SAY_BUILTIN.split('\n').filter(l=>!mine.has(l.split('=')[0].trim().toLowerCase())));
   for(const line of lines){
     const [a,b]=line.split('=');if(!a||!b||!a.trim()||!b.trim())continue;
     const w=a.trim(),say=b.trim();
@@ -948,13 +992,35 @@ function addScript(title,lines,rawText){
 }
 async function openDoc(sid){
   const d=store.get('s.'+sid,null);if(!d)return;
-  doc=d;store.set('cur',sid);stats=store.get('st.'+sid,{});doc.voices=doc.voices||{};if(assignVoices())saveDoc();
+  doc=d;migrateWords();applySettings();store.set('cur',sid);stats=store.get('st.'+sid,{});doc.voices=doc.voices||{};if(assignVoices())saveDoc();
   const pos=store.get('pos.'+sid,{si:0});
   si=pos.si||0;rebuild();
   await refreshRecs();render();renderLib();
   if(!doc.mine.length)setTimeout(()=>{openSheet('shCast');toast('Tick the part you play to get started.')},350);
 }
+// Show words box on the Scripts page: one per line, "word" or "word = sounds like"
+// older versions kept one list: words never marked wrong, and how the voices say them
+function migrateWords(){
+  doc.mywords=doc.mywords||{};doc.cuewords=doc.cuewords||{};
+  if(doc.words){for(const [w,v] of Object.entries(doc.words)){if(v.free&&!(w in doc.mywords))doc.mywords[w]='';if(v.say&&!doc.cuewords[w])doc.cuewords[w]=v.say}delete doc.words;saveDoc()}
+}
+const listText=o=>Object.entries(o||{}).map(([w,v])=>v?w+' = '+v:w).join('\n');
+function parseList(text,needSay){const out={};for(const line of String(text).split('\n')){const i=line.indexOf('=');const w=(i<0?line:line.slice(0,i)).trim(),v=i<0?'':line.slice(i+1).trim();if(w&&(!needSay||v))out[w]=v}return out}
+function applyWordsText(my,cue){
+  if(!doc)return;
+  if(my!=null)doc.mywords=parseList(my,false);
+  if(cue!=null)doc.cuewords=parseList(cue,true);
+  saveDoc();applySettings();rebuild();render();
+}
+// While a new script is being added, the boxes are for that script; otherwise they edit the current one.
+let swNew=false;
+function renderWords(){if(swNew)return;$('myWords').value=listText(doc&&doc.mywords);$('cueWords').value=listText(doc&&doc.cuewords);$('showWordsL').textContent=doc?`Unique words in “${doc.title}”`:'Unique words in this script'}
+function wordsForNew(){if(swNew)return;swNew=true;$('myWords').value='';$('cueWords').value='';$('showWordsL').textContent='Unique words in this new script'}
+$('myWords').addEventListener('change',()=>{if(doc&&!swNew)applyWordsText($('myWords').value,null)});
+$('cueWords').addEventListener('change',()=>{if(doc&&!swNew)applyWordsText(null,$('cueWords').value)});
+$('txt').addEventListener('input',wordsForNew);
 function renderLib(){
+  renderWords();
   const L=lib();$('lib').innerHTML=L.length?L.map(x=>`<option value="${x.sid}">${esc(x.title)}</option>`).join(''):'<option value="">No scripts yet</option>';
   if(doc)$('lib').value=doc.sid;
 }
@@ -984,6 +1050,7 @@ function buildNames(){
     }
   }
   NAMESET=set;
+  FREESET=new Set(Object.keys(doc.mywords||{}).map(w=>normTok(w).join('')));
 }
 function rebuild(){
   buildNames();
@@ -1086,7 +1153,7 @@ function setCur(id){
 function emptyState(){
   $('script').innerHTML=`<div class="empty"><h1>Run your lines. It listens, cues you, and catches slips.</h1>
   <ol><li>Load a script: a PDF, photos of paper pages, or pasted text.</li><li>Tick the part you play.</li><li>Pick a level and tap Start. Work up from 1 Listen to 5 Cue drill.</li></ol>
-  <div class="row"><button class="go" id="e1">Load a script</button><button id="e2">Try a sample scene</button></div></div>`;
+  <div class="row"><button class="go" id="e1" style="min-height:56px;font-size:18px">📄 Upload a script</button><button id="e2">Try a sample scene</button></div></div>`;
   $('e1').onclick=()=>openSheet('shScript');
   $('e2').onclick=()=>{addScript('Sample: Our Town (Act III)',textToLines(SAMPLE),SAMPLE)};
 }
@@ -1382,6 +1449,7 @@ function showPop(it,el){
     <select id="pWho"><option value="">(Stage direction)</option>${names.map(n=>`<option${n===it.who?' selected':''}>${esc(n)}</option>`).join('')}<option value="+">New name…</option></select>
     <div class="row"><button class="go" id="pStart">Start here</button>${spoken?'<button id="pPlay">▶ Play</button>':''}</div>
     <div class="row">${spoken&&!isMine(it)?`<button id="pRec">● Record</button>`:''}${haveRec.has(it.id)?'<button id="pDel">Delete recording</button>':''}<button id="pJoin">Join to line above</button></div>
+    <div class="row"><button id="pWords">Unique words in this line…</button></div>
     <label style="margin-top:12px">Beats and loops</label>
     <div class="row">${doc.beats&&doc.beats[it.id]?'<button id="pBeatX">Remove beat</button><button id="pBeatN">Rename beat</button>':'<button id="pBeat">New beat starts here</button>'}</div>
     <div class="row"><button id="pLoopA">Loop from here</button><button id="pLoopB">Loop to here</button>${doc.loop?'<button id="pLoopX">Clear loop</button>':''}</div>
@@ -1420,6 +1488,30 @@ function showPop(it,el){
   $('pLoopB').onclick=()=>setLoop(true);
   if($('pLoopX'))$('pLoopX').onclick=()=>{doc.loop=null;saveDoc();si=0;rebuild();render();closePop()};
   $('pX').onclick=closePop;
+  $('pWords').onclick=()=>wordsPanel(it,el);
+}
+// Show-specific words: tap a word in this line, say how it sounds, and whether it's ever marked wrong
+function wordsPanel(it,el){
+  const pop=$('pop'),seen=new Set(),words=[],me=isMine(it),list=me?'mywords':'cuewords';
+  doc[list]=doc[list]||{};
+  for(const t of lineToks(it.text).toks){if(t.paren)continue;const w=t.t.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9']+$/g,'').replace(/['’]s$/,'');const k=w.toLowerCase();if(w&&!seen.has(k)){seen.add(k);words.push(w)}}
+  const mark=w=>w in doc[list]?' ✓':'';
+  pop.innerHTML=`<label>${me?'🎭 Your line: tap a word unique to this script':'🔊 A cue line: tap a word the voice says wrong'}</label>
+    <div class="row" id="wChips">${words.map(w=>`<button class="wc" data-w="${esc(w)}">${esc(w)}${mark(w)}</button>`).join('')}</div>
+    <div id="wForm"></div>
+    <div class="row"><button id="wBack">Back</button></div>`;
+  $('wBack').onclick=()=>showPop(it,el);
+  $('wChips').onclick=e=>{
+    const b=e.target.closest('.wc');if(!b)return;const w=b.dataset.w,v=doc[list][w]||'';
+    $('wForm').innerHTML=`<label style="margin-top:10px">${me?`How <u>you</u> say “${esc(w)}” (optional)`:`How the <u>voices</u> should say “${esc(w)}”`}</label>
+      <input type="text" id="wSay" value="${esc(v)}" placeholder="Spell it how it sounds" style="width:100%;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 10px;font-size:16px">
+      <p style="font-size:13px;color:var(--soft);margin:6px 0 0">${me?'Saved words in your lines are never marked wrong.':'Tap ▶ to hear it. Change the spelling until it sounds right.'}</p>
+      <div class="row">${me?'':'<button id="wHear">▶ Hear it</button>'}<button class="go" id="wSave">Save</button>${w in doc[list]?'<button id="wDel">Remove</button>':''}</div>`;
+    const save=()=>{const say=$('wSay').value.trim();if(!me&&!say)delete doc[list][w];else doc[list][w]=say;saveDoc();applySettings();rebuild();render()};
+    if($('wHear'))$('wHear').onclick=()=>{unlockAudio();save();const t=speechText(w),who=it.who;if(canKokoro()&&S.natural){kokoroSay(t+'.',kvoiceFor(who)).then(b=>playBlob(b)).catch(()=>speak(t,voiceFor(who)))}else speak(t,voiceFor(who))};
+    $('wSave').onclick=()=>{save();toast(me?`Saved “${w}” as one of your unique words. It won’t be marked wrong.`:`Saved how the voices say “${w}”. If you've made natural voices, make them again on the Mac so they pick it up.`);wordsPanel(it,el)};
+    if($('wDel'))$('wDel').onclick=()=>{delete doc[list][w];saveDoc();applySettings();rebuild();render();wordsPanel(it,el)};
+  };
 }
 function closePop(){$('pop').classList.remove('open')}
 
@@ -1596,7 +1688,7 @@ $('natSave').onclick=async()=>{
   if(!doc||!haveTts.size){natMsg('No natural voices made for this script yet.');return}
   const entries=[],parts=[];let off=0;
   for(const id of haveTts){const t=await ttsGet(rkey(id));if(!t)continue;const buf=await t.wav.arrayBuffer();entries.push({who:t.who,src:t.src,voice:t.voice,say:t.say,off,len:buf.byteLength});parts.push(buf);off+=buf.byteLength}
-  const head=new TextEncoder().encode(JSON.stringify({v:1,title:doc.title,entries,sayAs:S.sayAs||''})),len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,head.length,true);
+  const head=new TextEncoder().encode(JSON.stringify({v:1,title:doc.title,entries,sayAs:S.sayAs||'',mywords:doc.mywords||{},cuewords:doc.cuewords||{}})),len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,head.length,true);
   const blob=new Blob([new TextEncoder().encode('OBCUES1\n'),len,head,...parts],{type:'application/octet-stream'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(doc.title||'Script').replace(/[^\w\s-]/g,'').trim()+' cues.obcues';document.body.append(a);a.click();a.remove();
   natMsg(`Saved “${a.download}” (${(blob.size/1048576).toFixed(1)} MB, ${entries.length} lines). It's in your Downloads folder. AirDrop it to the iPhone, then on the iPhone open Off Book › ☰ › Natural voices › Load cue pack.`);
@@ -1608,6 +1700,7 @@ $('natFile').onchange=async e=>{
     const buf=await f.arrayBuffer(),u8=new Uint8Array(buf);
     if(new TextDecoder().decode(u8.slice(0,8))!=='OBCUES1\n')throw new Error('not a cue pack');
     const hl=new DataView(buf,8,4).getUint32(0,true),head=JSON.parse(new TextDecoder().decode(u8.slice(12,12+hl))),base=12+hl;
+    if(head.mywords||head.cuewords||head.words){if(head.words&&!head.mywords){doc.words=head.words;migrateWords()}doc.mywords=Object.assign({},head.mywords||{},doc.mywords||{});doc.cuewords=Object.assign({},head.cuewords||{},doc.cuewords||{});saveDoc();applySettings();rebuild();render()}
     if(head.sayAs){const have=new Set((S.sayAs||'').split('\n').map(l=>l.split('=')[0].trim().toLowerCase()));const add=head.sayAs.split('\n').filter(l=>l.includes('=')&&!have.has(l.split('=')[0].trim().toLowerCase()));if(add.length){S.sayAs=((S.sayAs||'').trim()+'\n'+add.join('\n')).trim();$('sayAs').value=S.sayAs;applySettings()}}
     const bySrc=new Map(head.entries.map(x=>[x.src,x]));let n=0;
     for(const it of ITEMS()){if(it.kind!=='line')continue;const x=bySrc.get(srcKey(it));if(!x)continue;
@@ -1635,6 +1728,7 @@ function renderProg(){
 
 // ---------- sheets, toast ----------
 function openSheet(id){
+  if(id==='shScript')swNew=false;
   closePop();document.querySelectorAll('.sheet').forEach(s=>s.classList.toggle('open',s.id===id));$('scrim').classList.add('open');
   if(id==='shCast')renderCast();if(id==='shNat')renderNat();if(id==='shProg')renderProg();if(id==='shScript')renderLib();
 }
@@ -1714,7 +1808,7 @@ async function ocrImages(files,progress){
 }
 let pendingLines=null;   // lines from a PDF keep their layout; editing the text falls back to plain text
 $('file').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
+  const f=e.target.files[0];if(!f)return;wordsForNew();
   const ph=t=>{$('txt').value='';$('txt').placeholder=t};
   $('title').value=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ');
   try{
@@ -1732,7 +1826,7 @@ $('file').onchange=async e=>{
   e.target.value='';
 };
 $('photo').onchange=async e=>{
-  const files=[...e.target.files];if(!files.length)return;
+  const files=[...e.target.files];if(!files.length)return;wordsForNew();
   pendingLines=null;$('txt').value='';$('txt').placeholder='Getting the page reader ready (first time takes a moment)…';
   try{const t=await ocrImages(files,s=>$('txt').placeholder=s);$('txt').value=t.trim();$('txt').placeholder='';if(!$('title').value)$('title').value='Script from photos'}
   catch(x){$('txt').placeholder='Couldn’t read those photos. This needs an internet connection the first time.'}
@@ -1741,9 +1835,10 @@ $('photo').onchange=async e=>{
 $('useTxt').onclick=()=>{
   const text=$('txt').value;if(!text.trim())return;
   const lines=pendingLines&&$('txt').dataset.orig===text?pendingLines:textToLines(text);
-  if(addScript($('title').value.trim()||text.trim().split('\n')[0].slice(0,40),lines,text)){closeSheets();pendingLines=null}
+  const swm=$('myWords').value,swc=$('cueWords').value;
+  if(addScript($('title').value.trim()||text.trim().split('\n')[0].slice(0,40),lines,text)){swNew=false;if(swm.trim()||swc.trim())applyWordsText(swm,swc);renderWords();closeSheets();pendingLines=null}
 };
-$('sample').onclick=()=>{pendingLines=null;$('txt').value=SAMPLE;$('title').value='Sample: Our Town (Act III)'};
+$('sample').onclick=()=>{wordsForNew();pendingLines=null;$('txt').value=SAMPLE;$('title').value='Sample: Our Town (Act III)'};
 $('lib').onchange=e=>{if(e.target.value){stop();openDoc(e.target.value)}};
 $('delScript').onclick=e=>{
   if(!doc)return;
@@ -1785,6 +1880,17 @@ async function lock(){try{if(navigator.wakeLock&&!wl)wl=await navigator.wakeLock
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')lock()});
 document.addEventListener('pointerdown',lock,{once:true});
 
+// ---------- welcome and feedback ----------
+const APP_VERSION='9';
+const FEEDBACK_TO='';   // the email address feedback goes to
+function showWelcome(){$('welcome').classList.add('open')}
+$('wGo').onclick=()=>{store.set('welcomed',1);$('welcome').classList.remove('open');openSheet('shScript')};
+$('wTry').onclick=()=>{store.set('welcomed',1);$('welcome').classList.remove('open');addScript('Sample: Our Town (Act III)',textToLines(SAMPLE),SAMPLE)};
+$('mFeed').onclick=()=>{
+  const body=`What I was doing:\n\n\nWhat worked:\n\n\nWhat didn't, or got in the way:\n\n\nWhat I'd want it to do:\n\n\n---\nOff Book version ${APP_VERSION} · level ${S.lvl} · checking: ${S.strict} · ${/iPhone|iPad/.test(navigator.userAgent)?'iPhone/iPad':navigator.platform}`;
+  location.href='mailto:'+FEEDBACK_TO+'?subject='+encodeURIComponent('Off Book feedback (version '+APP_VERSION+')')+'&body='+encodeURIComponent(body);
+};
+
 const SAMPLE=`ACT III
 
 EMILY. Live people don't understand, do they?
@@ -1813,7 +1919,7 @@ MRS. GIBBS. Don't do it, Emily.`;
 bindSettings();applySettings();$('lvl').value=S.lvl;ui();
 $('support').textContent=SR?'Speech recognition: Safari sends your voice to Apple to turn it into text while the mic is on. Your script stays on this device.':'This browser has no speech recognition. Open this page in Safari on the iPhone or iPad.';
 const cur=store.get('cur','');
-if(cur&&store.get('s.'+cur,null))openDoc(cur);else{emptyState();renderLib()}
+if(cur&&store.get('s.'+cur,null))openDoc(cur);else{emptyState();renderLib();if(!store.get('welcomed',0))showWelcome()}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.__ob={get doc(){return doc},parseScript,textToLines,_t:{ttsPut,srcKey:it=>srcKey(it),refresh:()=>refreshRecs(),wavBlob}};
 }
